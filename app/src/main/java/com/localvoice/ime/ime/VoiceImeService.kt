@@ -28,6 +28,7 @@ import com.localvoice.ime.R
 import com.localvoice.ime.asr.LocalModelManager
 import com.localvoice.ime.asr.TranscriptionPipeline
 import com.localvoice.ime.audio.PcmAudioRecorder
+import com.localvoice.ime.audio.VoiceCuePlayer
 import com.localvoice.ime.data.AsrProviderType
 import com.localvoice.ime.data.ClipboardHistoryRepository
 import com.localvoice.ime.data.ConfigRepository
@@ -54,6 +55,7 @@ class VoiceImeService : InputMethodService() {
     private lateinit var clipboardRepo: ClipboardHistoryRepository
     private lateinit var modelManager: LocalModelManager
     private lateinit var pipeline: TranscriptionPipeline
+    private lateinit var cuePlayer: VoiceCuePlayer
     private val recorder = PcmAudioRecorder()
 
     private var clipboardManager: ClipboardManager? = null
@@ -108,12 +110,14 @@ class VoiceImeService : InputMethodService() {
         clipboardRepo = ClipboardHistoryRepository(this)
         modelManager = LocalModelManager(this)
         pipeline = TranscriptionPipeline(this)
+        cuePlayer = VoiceCuePlayer(this)
         clipboardManager = getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
     }
 
     override fun onDestroy() {
         unregisterClipListener()
         recorder.cancel()
+        cuePlayer.release()
         deleteRepeatJob?.cancel()
         serviceScope.cancel()
         super.onDestroy()
@@ -520,6 +524,7 @@ class VoiceImeService : InputMethodService() {
                 val shouldCancel = dy > thresholdPx
                 if (shouldCancel != cancelGesture) {
                     cancelGesture = shouldCancel
+                    btnVoiceMic?.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
                     if (cancelGesture) {
                         btnVoiceMic?.setState(LiquidPrismOrbView.OrbState.CANCELING)
                         btnVoiceMic?.setLabel(UiI18n.t("orb_release_cancel"))
@@ -536,6 +541,8 @@ class VoiceImeService : InputMethodService() {
                 val heldMs = System.currentTimeMillis() - touchDownTime
                 if (cancelGesture || event.actionMasked == MotionEvent.ACTION_CANCEL) {
                     recorder.cancel()
+                    btnVoiceMic?.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
+                    cuePlayer.playCancel(configRepo.loadConfig().enableSoundCues)
                     handsFreeLocked = false
                     cancelGesture = false
                     waveformView?.setRecordingActive(false)
@@ -555,12 +562,12 @@ class VoiceImeService : InputMethodService() {
     }
 
     private fun startRecording() {
+        val cfg = configRepo.loadConfig()
+        btnVoiceMic?.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
+        val playedCue = cuePlayer.playStart(cfg.enableSoundCues)
         val ok = recorder.start(
             scope = serviceScope,
-            onLevel = { rms ->
-                waveformView?.updateLevel(rms)
-                btnVoiceMic?.updateLevel(rms)
-            },
+            onLevel = {},
             onElapsedMs = { elapsed ->
                 if (!cancelGesture) {
                     val sec = String.format(Locale.US, "%.1fs", elapsed / 1000.0)
@@ -574,12 +581,19 @@ class VoiceImeService : InputMethodService() {
             onAutoStopped = { pcm ->
                 handsFreeLocked = false
                 waveformView?.setRecordingActive(false)
+                btnVoiceMic?.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
+                cuePlayer.playStop(configRepo.loadConfig().enableSoundCues)
                 processCapturedPcm(pcm)
             },
             onError = { msg ->
                 handsFreeLocked = false
                 waveformView?.setRecordingActive(false)
                 refreshUiState(msg)
+            },
+            skipInitialRecordMs = if (playedCue) 95L else 0L,
+            onSpectrum = { frame ->
+                waveformView?.updateSpectrum(frame.low, frame.mid, frame.high, frame.level)
+                btnVoiceMic?.updateSpectrum(frame.low, frame.mid, frame.high, frame.level)
             }
         )
         if (ok) {
@@ -595,6 +609,8 @@ class VoiceImeService : InputMethodService() {
         serviceScope.launch {
             val pcm = recorder.stopAndGetPcm()
             waveformView?.setRecordingActive(false)
+            btnVoiceMic?.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
+            cuePlayer.playStop(configRepo.loadConfig().enableSoundCues)
             processCapturedPcm(pcm)
         }
     }

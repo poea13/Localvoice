@@ -47,6 +47,7 @@ import com.localvoice.ime.asr.LocalModelManager
 import com.localvoice.ime.asr.LocalSherpaAsrEngine
 import com.localvoice.ime.asr.TranscriptionPipeline
 import com.localvoice.ime.audio.PcmAudioRecorder
+import com.localvoice.ime.audio.VoiceCuePlayer
 import com.localvoice.ime.data.AppConfig
 import com.localvoice.ime.data.AsrProviderType
 import com.localvoice.ime.data.ConfigRepository
@@ -78,6 +79,7 @@ class MainActivity : AppCompatActivity() {
     private lateinit var modelManager: LocalModelManager
     private lateinit var langPackManager: LanguagePackManager
     private lateinit var pipeline: TranscriptionPipeline
+    private lateinit var cuePlayer: VoiceCuePlayer
     private val llmProcessor = LlmPostProcessor()
     private val recorder = PcmAudioRecorder()
 
@@ -140,6 +142,7 @@ class MainActivity : AppCompatActivity() {
         historyRepo = HistoryRepository(this)
         modelManager = LocalModelManager(this)
         pipeline = TranscriptionPipeline(this)
+        cuePlayer = VoiceCuePlayer(this)
 
         setupNavigation()
         setupQuickActions()
@@ -178,6 +181,7 @@ class MainActivity : AppCompatActivity() {
 
     override fun onDestroy() {
         recorder.cancel()
+        cuePlayer.release()
         super.onDestroy()
     }
 
@@ -596,22 +600,31 @@ class MainActivity : AppCompatActivity() {
                 return@setOnClickListener
             }
             if (!recorder.isRecording) {
+                val cfg = configRepo.loadConfig()
+                binding.orbTestVoice.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
+                val playedCue = cuePlayer.playStart(cfg.enableSoundCues)
                 val started = recorder.start(
                     scope = lifecycleScope,
-                    onLevel = { rms ->
-                        binding.orbTestVoice.updateLevel(rms)
-                        binding.heroWaveformView.updateLevel(rms)
-                    },
+                    onLevel = {},
                     onElapsedMs = { ms ->
                         val sec = String.format(Locale.US, "%.1fs", ms / 1000.0)
                         binding.tvHeroLatency.text = sec
                     },
-                    onAutoStopped = { pcm -> runTestPipeline(pcm) },
+                    onAutoStopped = { pcm ->
+                        binding.orbTestVoice.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
+                        cuePlayer.playStop(configRepo.loadConfig().enableSoundCues)
+                        runTestPipeline(pcm)
+                    },
                     onError = { msg ->
                         binding.heroWaveformView.setRecordingActive(false)
                         binding.orbTestVoice.setState(LiquidPrismOrbView.OrbState.IDLE)
                         binding.orbTestVoice.setLabel(UiI18n.t("orb_tap_test"))
                         binding.tvTestResult.text = msg
+                    },
+                    skipInitialRecordMs = if (playedCue) 95L else 0L,
+                    onSpectrum = { frame ->
+                        binding.orbTestVoice.updateSpectrum(frame.low, frame.mid, frame.high, frame.level)
+                        binding.heroWaveformView.updateSpectrum(frame.low, frame.mid, frame.high, frame.level)
                     }
                 )
                 if (started) {
@@ -624,6 +637,8 @@ class MainActivity : AppCompatActivity() {
                 lifecycleScope.launch {
                     val pcm = recorder.stopAndGetPcm()
                     binding.heroWaveformView.setRecordingActive(false)
+                    binding.orbTestVoice.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
+                    cuePlayer.playStop(configRepo.loadConfig().enableSoundCues)
                     runTestPipeline(pcm)
                 }
             }
@@ -1003,6 +1018,11 @@ class MainActivity : AppCompatActivity() {
                 }
             }
         }
+        binding.switchSoundCues.setOnCheckedChangeListener { _, isChecked ->
+            if (!suppressUiListeners) {
+                configRepo.updateConfig { it.copy(enableSoundCues = isChecked) }
+            }
+        }
         binding.btnExportHistory.setOnClickListener {
             val json = historyRepo.exportAsJson()
             val cm = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
@@ -1035,6 +1055,7 @@ class MainActivity : AppCompatActivity() {
         refreshLlmKeyHint(cfg.llmProfile.id)
         binding.switchSaveHistory.isChecked = cfg.saveHistory
         binding.switchClipboardHistory.isChecked = cfg.isClipboardHistoryEnabled()
+        binding.switchSoundCues.isChecked = cfg.enableSoundCues
 
         suppressUiListeners = false
 
@@ -1063,6 +1084,7 @@ class MainActivity : AppCompatActivity() {
         binding.tvSectionImeSetup.text = UiI18n.t("section_ime_setup")
         binding.tvSectionHistory.text = UiI18n.t("section_history")
         binding.tvClipboardToggleLabel.text = UiI18n.t("section_clipboard")
+        binding.tvSoundCuesToggleLabel.text = UiI18n.t("section_sound_cues")
 
         binding.tvLabelTheme.text = UiI18n.t("label_theme")
         binding.segThemeDark.text = UiI18n.t("theme_dark")

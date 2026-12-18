@@ -151,13 +151,17 @@
     <FrameLayout
         android:layout_width="match_parent"
         android:layout_height="0dp"
-        android:layout_weight="1">
+        android:layout_weight="1"
+        android:clipChildren="false"
+        android:clipToPadding="false">
 
         <!-- 模式 1: 语音输入光球舞台 -->
         <LinearLayout
             android:id="@+id/panelVoiceStage"
             android:layout_width="match_parent"
             android:layout_height="match_parent"
+            android:clipChildren="false"
+            android:clipToPadding="false"
             android:gravity="center"
             android:orientation="vertical">
 
@@ -261,9 +265,9 @@
 
             <com.localvoice.ime.ime.LiquidPrismOrbView
                 android:id="@+id/btnVoiceMic"
-                android:layout_width="112dp"
-                android:layout_height="112dp"
-                android:layout_marginTop="2dp"
+                android:layout_width="124dp"
+                android:layout_height="124dp"
+                android:layout_marginTop="0dp"
                 android:contentDescription="Voice orb" />
         </LinearLayout>
 

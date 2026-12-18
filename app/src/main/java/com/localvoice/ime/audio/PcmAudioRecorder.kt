@@ -11,7 +11,16 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.util.concurrent.atomic.AtomicBoolean
+import kotlin.math.log10
+import kotlin.math.pow
 import kotlin.math.sqrt
+
+data class AudioVisualFrame(
+    val level: Float,
+    val low: Float,
+    val mid: Float,
+    val high: Float
+)
 
 class PcmAudioRecorder {
 
@@ -19,6 +28,46 @@ class PcmAudioRecorder {
         const val SAMPLE_RATE = 16000
         const val MAX_DURATION_MS = 60_000L
         private const val MIN_SAMPLES = 3200 // 200ms
+        private const val VISUAL_CHUNK_SAMPLES = 480 // 30ms (~33Hz)
+        private const val ALPHA_LOW = 0.14f
+        private const val ALPHA_MID = 0.48f
+
+        fun computeAudioVisualFrame(buf: ShortArray, len: Int): AudioVisualFrame {
+            if (len <= 0) return AudioVisualFrame(0f, 0f, 0f, 0f)
+            var sumSqAll = 0.0
+            var sumSqLow = 0.0
+            var sumSqMid = 0.0
+            var sumSqHigh = 0.0
+            var lpLow = 0f
+            var lpMid = 0f
+
+            for (i in 0 until len) {
+                val x = buf[i] / 32768f
+                lpLow += ALPHA_LOW * (x - lpLow)
+                lpMid += ALPHA_MID * (x - lpMid)
+                val bandLow = lpLow
+                val bandMid = lpMid - lpLow
+                val bandHigh = x - lpMid
+
+                sumSqAll += (x * x).toDouble()
+                sumSqLow += (bandLow * bandLow).toDouble()
+                sumSqMid += (bandMid * bandMid).toDouble()
+                sumSqHigh += (bandHigh * bandHigh).toDouble()
+            }
+
+            return AudioVisualFrame(
+                level = rmsToVisual(sqrt(sumSqAll / len).toFloat()),
+                low = rmsToVisual(sqrt(sumSqLow / len).toFloat()),
+                mid = rmsToVisual(sqrt(sumSqMid / len).toFloat()),
+                high = rmsToVisual(sqrt(sumSqHigh / len).toFloat())
+            )
+        }
+
+        private fun rmsToVisual(rms: Float): Float {
+            val db = 20f * log10((rms + 1e-6f).toDouble()).toFloat()
+            val norm = ((db + 48f) / 38f).coerceIn(0f, 1f)
+            return norm.toDouble().pow(0.85).toFloat().coerceIn(0f, 1f)
+        }
     }
 
     private var audioRecord: AudioRecord? = null
@@ -38,7 +87,9 @@ class PcmAudioRecorder {
         onLevel: (Float) -> Unit,
         onElapsedMs: (Long) -> Unit,
         onAutoStopped: (ShortArray) -> Unit,
-        onError: (String) -> Unit
+        onError: (String) -> Unit,
+        skipInitialRecordMs: Long = 0L,
+        onSpectrum: ((AudioVisualFrame) -> Unit)? = null
     ): Boolean {
         if (isRecordingFlag.get()) return false
 
@@ -80,18 +131,34 @@ class PcmAudioRecorder {
         }
 
         captureJob = scope.launch(Dispatchers.IO) {
-            val readBuf = ShortArray(1600) // 100ms chunks
+            val readBuf = ShortArray(VISUAL_CHUNK_SAMPLES) // 30ms chunks
+            val skipInitialSamples = ((skipInitialRecordMs.coerceAtLeast(0L) * SAMPLE_RATE) / 1000L).toInt()
+            var totalReadSamples = 0
             var autoStopTriggered = false
             try {
                 while (isActive && isRecordingFlag.get()) {
                     val read = recorder.read(readBuf, 0, readBuf.size)
                     if (read > 0) {
-                        appendSamples(readBuf, read)
-                        val rms = computeNormalizedRms(readBuf, read)
+                        val chunkStart = totalReadSamples
+                        totalReadSamples += read
+                        val frame = if (chunkStart < skipInitialSamples) {
+                            if (totalReadSamples > skipInitialSamples) {
+                                val offset = skipInitialSamples - chunkStart
+                                val keep = read - offset
+                                if (keep > 0) {
+                                    appendSamplesRange(readBuf, offset, keep)
+                                }
+                            }
+                            AudioVisualFrame(0f, 0f, 0f, 0f)
+                        } else {
+                            appendSamples(readBuf, read)
+                            computeAudioVisualFrame(readBuf, read)
+                        }
                         val elapsed = System.currentTimeMillis() - startTimeMs
                         withContext(Dispatchers.Main) {
                             if (isRecordingFlag.get()) {
-                                onLevel(rms)
+                                onLevel(frame.level)
+                                onSpectrum?.invoke(frame)
                                 onElapsedMs(elapsed)
                             }
                         }
@@ -165,13 +232,18 @@ class PcmAudioRecorder {
     }
 
     private fun appendSamples(chunk: ShortArray, count: Int) {
+        appendSamplesRange(chunk, 0, count)
+    }
+
+    private fun appendSamplesRange(chunk: ShortArray, offset: Int, count: Int) {
+        if (count <= 0) return
         synchronized(samplesLock) {
             val needed = sampleCount + count
             if (needed > samplesBuffer.size) {
                 val newCap = maxOf(samplesBuffer.size * 2, needed + SAMPLE_RATE * 5)
                 samplesBuffer = samplesBuffer.copyOf(newCap)
             }
-            System.arraycopy(chunk, 0, samplesBuffer, sampleCount, count)
+            System.arraycopy(chunk, offset, samplesBuffer, sampleCount, count)
             sampleCount += count
         }
     }
@@ -200,17 +272,5 @@ class PcmAudioRecorder {
             } catch (_: Exception) {
             }
         }
-    }
-
-    private fun computeNormalizedRms(buf: ShortArray, len: Int): Float {
-        if (len <= 0) return 0f
-        var sumSq = 0.0
-        for (i in 0 until len) {
-            val v = buf[i].toDouble() / 32768.0
-            sumSq += v * v
-        }
-        val rms = sqrt(sumSq / len).toFloat()
-        // Boost speech dynamic range slightly for smooth UI visualization
-        return (rms * 4.5f).coerceIn(0f, 1f)
     }
 }

@@ -26,13 +26,25 @@ class ConfigRepository(context: Context) {
             }
             val safeTheme: ThemeMode = (parsed.themeMode as ThemeMode?) ?: ThemeMode.DARK
             val safeLang: String = (parsed.uiLanguage as String?)?.ifBlank { "zh-CN" } ?: "zh-CN"
+            val safeDisableClipboard = if (raw.contains("\"disableClipboardHistory\"")) {
+                parsed.disableClipboardHistory
+            } else {
+                true
+            }
+            val safeEnableSoundCues = if (raw.contains("\"enableSoundCues\"")) {
+                parsed.enableSoundCues
+            } else {
+                true
+            }
             parsed.copy(
                 asrProfiles = profiles,
                 activeAsrProfileId = activeId,
                 llmProfile = parsed.llmProfile ?: AppConfig.defaultLlmProfile(),
                 senseVoiceDownloadUrl = parsed.senseVoiceDownloadUrl.ifBlank { AppConfig.DEFAULT_SENSEVOICE_URL },
                 themeMode = safeTheme,
-                uiLanguage = safeLang
+                uiLanguage = safeLang,
+                disableClipboardHistory = safeDisableClipboard,
+                enableSoundCues = safeEnableSoundCues
             )
         } catch (_: Exception) {
             AppConfig()

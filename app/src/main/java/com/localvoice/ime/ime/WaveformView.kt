@@ -9,6 +9,7 @@ import android.graphics.RectF
 import android.graphics.Shader
 import android.util.AttributeSet
 import android.view.View
+import kotlin.math.abs
 import kotlin.math.sin
 
 class WaveformView @JvmOverloads constructor(
@@ -19,7 +20,6 @@ class WaveformView @JvmOverloads constructor(
 
     private val barCount = 28
     private val barHeights = FloatArray(barCount) { 0.14f }
-    private var targetLevel = 0f
     private var active = false
     private var phase = 0f
 
@@ -44,7 +44,6 @@ class WaveformView @JvmOverloads constructor(
     fun setRecordingActive(isActive: Boolean) {
         active = isActive
         if (!isActive) {
-            targetLevel = 0f
             for (i in 0 until barCount) {
                 barHeights[i] = 0.14f
             }
@@ -53,15 +52,31 @@ class WaveformView @JvmOverloads constructor(
     }
 
     fun updateLevel(level: Float) {
-        targetLevel = level.coerceIn(0f, 1f)
-        phase += 0.55f
-        val mid = (barCount - 1) / 2f
+        val clamped = level.coerceIn(0f, 1f)
+        updateSpectrum(clamped * 0.9f, clamped, clamped * 0.85f, clamped)
+    }
+
+    fun updateSpectrum(low: Float, mid: Float, high: Float, level: Float) {
+        val cLow = low.coerceIn(0f, 1f)
+        val cMid = mid.coerceIn(0f, 1f)
+        val cHigh = high.coerceIn(0f, 1f)
+        val cLevel = level.coerceIn(0f, 1f)
+
+        phase += 0.48f + cLevel * 0.35f
+        val midIdx = (barCount - 1) / 2f
         for (i in 0 until barCount) {
-            val distNorm = kotlin.math.abs(i - mid) / mid
-            val envelope = 1f - distNorm * 0.42f
-            val wave = 0.45f + 0.55f * sin(phase + i * 0.42f)
-            val desired = (0.14f + targetLevel * envelope * (0.35f + 0.65f * wave)).coerceIn(0.14f, 1.0f)
-            barHeights[i] = barHeights[i] * 0.42f + desired * 0.58f
+            val distNorm = abs(i - midIdx) / midIdx // 0 at center, 1 at edge
+            val bandEnergy = when {
+                distNorm < 0.35f -> cLow * 0.55f + cMid * 0.45f
+                distNorm < 0.72f -> cMid * 0.6f + cHigh * 0.25f + cLevel * 0.15f
+                else -> cHigh * 0.7f + cMid * 0.3f
+            }
+            val envelope = 1f - distNorm * 0.36f
+            val symWave = 0.5f + 0.5f * sin(phase + abs(i - midIdx) * 0.52f)
+            val desired = (0.14f + (bandEnergy * 0.82f + cLevel * 0.18f) * envelope * (0.45f + 0.55f * symWave))
+                .coerceIn(0.14f, 1.0f)
+            val alpha = if (desired > barHeights[i]) 0.55f else 0.22f
+            barHeights[i] = barHeights[i] + (desired - barHeights[i]) * alpha
         }
         invalidate()
     }
@@ -74,14 +89,24 @@ class WaveformView @JvmOverloads constructor(
     private fun rebuildShaders(w: Int) {
         if (w <= 0) return
         val activeColors = if (lightTheme) {
-            intArrayOf(0xFF0284C7.toInt(), 0xFF4F46E5.toInt(), 0xFFA855F7.toInt())
+            intArrayOf(
+                0xFF2563EB.toInt(),
+                0xFF0284C7.toInt(),
+                0xFF7C3AED.toInt(),
+                0xFFA855F7.toInt()
+            )
         } else {
-            intArrayOf(0xFF22D3EE.toInt(), 0xFF818CF8.toInt(), 0xFFE879F9.toInt())
+            intArrayOf(
+                0xFF4285F4.toInt(),
+                0xFF22D3EE.toInt(),
+                0xFF8B5CF6.toInt(),
+                0xFFE879F9.toInt()
+            )
         }
         val idleColors = if (lightTheme) {
-            intArrayOf(0x550284C7, 0x664F46E5, 0x55A855F7)
+            intArrayOf(0x552563EB, 0x660284C7, 0x557C3AED)
         } else {
-            intArrayOf(0x5522D3EE, 0x776366F1, 0x55E879F9)
+            intArrayOf(0x554285F4, 0x7722D3EE, 0x558B5CF6)
         }
         activeGradient = LinearGradient(
             0f,

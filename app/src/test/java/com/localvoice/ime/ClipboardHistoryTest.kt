@@ -1,5 +1,6 @@
 package com.localvoice.ime
 
+import com.localvoice.ime.data.AppConfig
 import com.localvoice.ime.data.ClipboardEntry
 import com.localvoice.ime.data.ClipboardHistoryRepository
 import org.junit.Assert.assertEquals
@@ -9,6 +10,14 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class ClipboardHistoryTest {
+
+    @Test
+    fun defaultAppConfig_disablesClipboardHistoryByDefault() {
+        val cfg = AppConfig()
+        assertTrue(cfg.disableClipboardHistory)
+        assertFalse(cfg.isClipboardHistoryEnabled())
+        assertTrue(cfg.enableSoundCues)
+    }
 
     @Test
     fun normalizeClipboardText_trimsBlankAndCapsLength() {

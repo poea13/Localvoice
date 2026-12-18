@@ -96,7 +96,8 @@ data class AppConfig(
     val senseVoiceDownloadUrl: String = DEFAULT_SENSEVOICE_URL,
     val themeMode: ThemeMode = ThemeMode.DARK,
     val uiLanguage: String = "zh-CN",
-    val disableClipboardHistory: Boolean = false
+    val disableClipboardHistory: Boolean = true,
+    val enableSoundCues: Boolean = true
 ) {
     fun isClipboardHistoryEnabled(): Boolean = !disableClipboardHistory
     fun activeAsrProfile(): AsrProfile {
