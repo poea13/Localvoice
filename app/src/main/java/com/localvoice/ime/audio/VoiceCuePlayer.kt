@@ -9,17 +9,16 @@ import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicLong
 import java.util.concurrent.atomic.AtomicReference
 import kotlin.math.PI
+import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.exp
 import kotlin.math.roundToInt
 import kotlin.math.sin
-import kotlin.math.tanh
 
 /**
  * 零外部音频资源依赖的轻量提示音合成播放器：
- * 使用 Gemini Live 同款温暖和弦水晶渐变音效（复音叠入 + 连续相位微滑音 + 空间微混响），
- * 通过独立音频通道（USAGE_ALARM，异常时回落 USAGE_ASSISTANCE_ACCESSIBILITY）+ 自适应音量补偿播放，
- * 关闭媒体和系统声音时依然柔和清晰可闻。
+ * 提炼温暖丝绒电子垫音色指纹（220–400Hz 低中频暖音域、100ms 呼吸渐入、微失谐双声部与两级 950Hz 暖低通），
+ * 搭配原创 Dmaj9/A -> D5/A 和弦走向，通过独立音频通道 + 轻柔自适应音量播放。
  */
 class VoiceCuePlayer(context: Context) {
 
@@ -30,7 +29,7 @@ class VoiceCuePlayer(context: Context) {
         val attackMs: Int,
         val decayMs: Int,
         val weight: Float,
-        val shimmer: Float
+        val shimmer: Float = 1.0f
     )
 
     private val appContext = context.applicationContext
@@ -41,46 +40,45 @@ class VoiceCuePlayer(context: Context) {
     private val activeTrack = AtomicReference<AudioTrack?>(null)
     private val cueSequence = AtomicLong(0L)
 
-    // 按住/开始：重叠上行大九和弦水晶绽放 (F4 -> C5 -> E5 -> A5, 230ms)
+    // 按住/开始：原创温暖开放和弦 Dmaj9/A 轻柔呼吸浮起 (340ms)
     private val startCuePcm by lazy {
         generateGeminiChimePcm(
             notes = listOf(
-                ChimeNote(0, 344.0, 349.23, attackMs = 8, decayMs = 135, weight = 0.44f, shimmer = 0.55f),
-                ChimeNote(36, 518.0, 523.25, attackMs = 8, decayMs = 130, weight = 0.48f, shimmer = 0.70f),
-                ChimeNote(72, 652.0, 659.25, attackMs = 9, decayMs = 125, weight = 0.50f, shimmer = 0.85f),
-                ChimeNote(102, 868.0, 880.00, attackMs = 10, decayMs = 115, weight = 0.46f, shimmer = 1.00f)
+                ChimeNote(0, 220.00, 220.00, attackMs = 95, decayMs = 160, weight = 0.78f, shimmer = 1.0f),
+                ChimeNote(10, 293.66, 293.66, attackMs = 100, decayMs = 155, weight = 0.62f, shimmer = 1.0f),
+                ChimeNote(25, 329.63, 329.63, attackMs = 105, decayMs = 165, weight = 0.85f, shimmer = 1.0f),
+                ChimeNote(45, 364.00, 369.99, attackMs = 105, decayMs = 150, weight = 0.42f, shimmer = 1.0f)
             ),
-            totalDurationMs = 230,
+            totalDurationMs = 340,
             sampleRate = CUE_SAMPLE_RATE,
-            gain = 0.78f
+            gain = 0.30f
         )
     }
 
-    // 松开/完成：温和下行解决和弦 (G5 -> E5 -> C5 + C4, 205ms)
+    // 松开/完成：原创温暖归位和弦 D5/A 轻柔呼气落定 (300ms)
     private val stopCuePcm by lazy {
         generateGeminiChimePcm(
             notes = listOf(
-                ChimeNote(0, 790.0, 783.99, attackMs = 8, decayMs = 115, weight = 0.44f, shimmer = 0.80f),
-                ChimeNote(42, 665.0, 659.25, attackMs = 8, decayMs = 115, weight = 0.48f, shimmer = 0.70f),
-                ChimeNote(80, 530.0, 523.25, attackMs = 10, decayMs = 120, weight = 0.52f, shimmer = 0.55f),
-                ChimeNote(80, 261.63, 261.63, attackMs = 12, decayMs = 120, weight = 0.34f, shimmer = 0.25f)
+                ChimeNote(0, 293.66, 293.66, attackMs = 95, decayMs = 145, weight = 0.88f, shimmer = 0.9f),
+                ChimeNote(0, 220.00, 220.00, attackMs = 100, decayMs = 145, weight = 0.82f, shimmer = 0.9f),
+                ChimeNote(0, 329.63, 293.66, attackMs = 85, decayMs = 120, weight = 0.32f, shimmer = 0.8f)
             ),
-            totalDurationMs = 205,
+            totalDurationMs = 300,
             sampleRate = CUE_SAMPLE_RATE,
-            gain = 0.72f
+            gain = 0.28f
         )
     }
 
-    // 上滑取消：低沉轻落双音 (175ms)
+    // 上滑取消：低柔收敛和弦 (240ms)
     private val cancelCuePcm by lazy {
         generateGeminiChimePcm(
             notes = listOf(
-                ChimeNote(0, 392.0, 370.0, attackMs = 8, decayMs = 95, weight = 0.48f, shimmer = 0.40f),
-                ChimeNote(48, 311.13, 293.66, attackMs = 10, decayMs = 105, weight = 0.50f, shimmer = 0.30f)
+                ChimeNote(0, 196.00, 196.00, attackMs = 80, decayMs = 115, weight = 0.85f, shimmer = 0.7f),
+                ChimeNote(0, 246.94, 220.00, attackMs = 80, decayMs = 110, weight = 0.55f, shimmer = 0.7f)
             ),
-            totalDurationMs = 175,
+            totalDurationMs = 240,
             sampleRate = CUE_SAMPLE_RATE,
-            gain = 0.62f
+            gain = 0.24f
         )
     }
 
@@ -103,7 +101,7 @@ class VoiceCuePlayer(context: Context) {
     }
 
     private fun resolveChannelAndVolume(): Pair<Int, Float> {
-        val am = audioManager ?: return AudioAttributes.USAGE_ALARM to 0.35f
+        val am = audioManager ?: return AudioAttributes.USAGE_ALARM to 0.26f
         val alarmVol = try {
             am.getStreamVolume(AudioManager.STREAM_ALARM)
         } catch (_: Exception) {
@@ -230,23 +228,24 @@ class VoiceCuePlayer(context: Context) {
         const val CUE_SAMPLE_RATE = 48000
 
         /**
-         * 根据当前通道音量计算反向补偿音轨增益：高音量时衰减保持柔和克制，低音量时适当抬升确保听清。
+         * 根据当前通道音量计算亲密轻柔档自适应音轨增益。
          */
         fun computeCompensatedTrackVolume(streamVol: Int, maxVol: Int): Float {
             val safeMax = maxVol.coerceAtLeast(1).toFloat()
             val ratio = (streamVol.coerceAtLeast(1) / safeMax).coerceIn(0.08f, 1f)
-            return (0.26f / ratio).coerceIn(0.20f, 1.0f)
+            return (0.18f / ratio).coerceIn(0.14f, 0.85f)
         }
 
         /**
-         * 合成 Gemini Live 风格复音水晶和弦提示音：
-         * 连续相位微滑音 + 快速衰减水晶泛音 + 双抽头低通空间微混响 + tanh 软饱和防削波。
+         * 合成丝绒暖垫和弦提示音（Warm Velvet Pad）：
+         * 连续相位滑音（85ms）+ 微失谐双声部（+0.45Hz * 0.22）+ 基频与 6% 二/三次空灵泛音
+         * + 100ms 呼吸渐入 + 极轻空间延音（+24ms * 0.12）+ 两级级联暖声低通（alpha=0.12）。
          */
         fun generateGeminiChimePcm(
             notes: List<ChimeNote>,
             totalDurationMs: Int,
             sampleRate: Int = CUE_SAMPLE_RATE,
-            gain: Float = 0.78f
+            gain: Float = 0.30f
         ): ShortArray {
             val totalSamples = ((sampleRate.toLong() * totalDurationMs.coerceAtLeast(20)) / 1000L).toInt().coerceAtLeast(1)
             val dry = DoubleArray(totalSamples)
@@ -256,14 +255,16 @@ class VoiceCuePlayer(context: Context) {
                 if (startSample >= totalSamples) continue
                 val attackSamples = ((note.attackMs.toLong() * sampleRate) / 1000L).toInt().coerceAtLeast(1)
                 val decaySec = (note.decayMs.coerceAtLeast(1) / 1000.0)
-                val shimmerDecaySec = (decaySec * 0.45).coerceAtLeast(0.01)
+                val harmDecaySec = (decaySec * 0.55).coerceAtLeast(0.02)
 
                 var phase = 0.0
+                var detunePhase = 0.0
                 for (i in startSample until totalSamples) {
                     val localSample = i - startSample
                     val localT = localSample.toDouble() / sampleRate.toDouble()
-                    val instFreq = note.endFreqHz + (note.startFreqHz - note.endFreqHz) * exp(-localT / 0.025)
+                    val instFreq = note.endFreqHz + (note.startFreqHz - note.endFreqHz) * exp(-localT / 0.085)
                     phase += 2.0 * PI * instFreq / sampleRate.toDouble()
+                    detunePhase += 2.0 * PI * (instFreq + 0.45) / sampleRate.toDouble()
 
                     val attEnv = if (localSample < attackSamples) {
                         0.5 * (1.0 - cos(PI * localSample / attackSamples.toDouble()))
@@ -271,34 +272,38 @@ class VoiceCuePlayer(context: Context) {
                         1.0
                     }
                     val decEnv = exp(-localT / decaySec)
-                    val harmEnv = exp(-localT / shimmerDecaySec)
+                    val harmEnv = exp(-localT / harmDecaySec)
 
-                    val fundamental = sin(phase) * decEnv
-                    val harmonics = (sin(2.0 * phase) * (note.shimmer * 0.22) +
-                        sin(3.0 * phase) * (note.shimmer * 0.08)) * harmEnv
-                    dry[i] += note.weight * attEnv * (fundamental + harmonics)
+                    val warmCore = (sin(phase) + sin(detunePhase) * 0.22) / 1.22
+                    val airyHarmonics = (sin(2.0 * phase) * 0.06 + sin(3.0 * phase) * 0.06) *
+                        note.shimmer * harmEnv
+                    dry[i] += note.weight * attEnv * (warmCore * decEnv + airyHarmonics)
                 }
             }
 
-            // 轻柔双抽头低通微混响 (+28ms * 0.20, +56ms * 0.10)
-            val tap1 = ((sampleRate.toLong() * 28L) / 1000L).toInt().coerceAtLeast(1)
-            val tap2 = ((sampleRate.toLong() * 56L) / 1000L).toInt().coerceAtLeast(1)
-            val wet = DoubleArray(totalSamples)
-            var lp = 0.0
-            for (i in 0 until totalSamples) {
-                var reflection = 0.0
-                if (i >= tap1) reflection += dry[i - tap1] * 0.20
-                if (i >= tap2) reflection += dry[i - tap2] * 0.10
-                lp += 0.35 * (reflection - lp)
-                wet[i] = dry[i] + lp
+            var peak = 0.0
+            for (v in dry) {
+                val a = abs(v)
+                if (a > peak) peak = a
             }
+            val norm = maxOf(1.0, peak)
 
-            val fadeInSamples = ((sampleRate.toLong() * 3L) / 1000L).toInt().coerceAtLeast(1)
-            val fadeOutSamples = ((sampleRate.toLong() * 18L) / 1000L).toInt().coerceAtLeast(1)
+            val tap1 = ((sampleRate.toLong() * 24L) / 1000L).toInt().coerceAtLeast(1)
+            val fadeInSamples = ((sampleRate.toLong() * 12L) / 1000L).toInt().coerceAtLeast(1)
+            val fadeOutSamples = ((sampleRate.toLong() * 45L) / 1000L).toInt().coerceAtLeast(1)
             val clampedGain = gain.coerceIn(0f, 1.0f).toDouble()
-            val out = ShortArray(totalSamples)
 
+            val out = ShortArray(totalSamples)
+            var lp1 = 0.0
+            var lp2 = 0.0
             for (i in 0 until totalSamples) {
+                var sampleSum = dry[i] / norm
+                if (i >= tap1) sampleSum += (dry[i - tap1] / norm) * 0.12
+
+                // 两级级联暖声低通滤波 (~950Hz 柔和滚降)
+                lp1 += 0.12 * (sampleSum - lp1)
+                lp2 += 0.12 * (lp1 - lp2)
+
                 var env = 1.0
                 if (i < fadeInSamples) {
                     env *= 0.5 * (1.0 - cos(PI * i / fadeInSamples.toDouble()))
@@ -307,8 +312,8 @@ class VoiceCuePlayer(context: Context) {
                     val rem = totalSamples - 1 - i
                     env *= 0.5 * (1.0 - cos(PI * rem / fadeOutSamples.toDouble()))
                 }
-                val shaped = tanh(wet[i] * clampedGain * 0.95) * env
-                out[i] = (shaped * 32767.0)
+                val finalSample = (lp2 * clampedGain * env).coerceIn(-1.0, 1.0)
+                out[i] = (finalSample * 32767.0)
                     .roundToInt()
                     .coerceIn(Short.MIN_VALUE.toInt(), Short.MAX_VALUE.toInt())
                     .toShort()

@@ -1,11 +1,11 @@
 <resources>
     <!-- Pure Frost Light Theme (WCAG AA calibrated) -->
-    <color name="prism_bg">#F5F7FB</color>
-    <color name="prism_bg_elevated">#EBF0F7</color>
+    <color name="prism_bg">#E9EEF5</color>
+    <color name="prism_bg_elevated">#DFE6F0</color>
     <color name="prism_card">#FFFFFF</color>
     <color name="prism_card_alt">#F0F4FA</color>
-    <color name="prism_card_stroke">#DCE3EE</color>
-    <color name="prism_surface_pill">#E8EEF7</color>
+    <color name="prism_card_stroke">#CBD5E1</color>
+    <color name="prism_surface_pill">#FFFFFF</color>
     <color name="prism_surface_key">#FFFFFF</color>
     <color name="prism_surface_key_pressed">#E2E8F0</color>
     <color name="prism_segment_track">#E6ECF5</color>

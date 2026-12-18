@@ -1,8 +1,10 @@
 package com.localvoice.ime.asr
 
 import com.k2fsa.sherpa.onnx.FeatureConfig
+import com.k2fsa.sherpa.onnx.OfflineFireRedAsrCtcModelConfig
 import com.k2fsa.sherpa.onnx.OfflineModelConfig
 import com.k2fsa.sherpa.onnx.OfflineParaformerModelConfig
+import com.k2fsa.sherpa.onnx.OfflineQwen3AsrModelConfig
 import com.k2fsa.sherpa.onnx.OfflineRecognizer
 import com.k2fsa.sherpa.onnx.OfflineRecognizerConfig
 import com.k2fsa.sherpa.onnx.OfflineSenseVoiceModelConfig
@@ -26,6 +28,7 @@ object LocalSherpaAsrEngine {
     private var recognizer: OfflineRecognizer? = null
 
     private val senseVoiceTagRegex = Regex("<\\|[^|>]+\\|>")
+    private val multiSpaceRegex = Regex("\\s{2,}")
 
     suspend fun transcribe(
         pcm: ShortArray,
@@ -40,14 +43,15 @@ object LocalSherpaAsrEngine {
                     )
 
                 val language = profile.language.trim()
-                val cacheKey = "${resolved.type.name}|${resolved.primaryModelPath}|${resolved.secondaryModelPath}|${resolved.tokensPath}|$language"
+                val hotwords = profile.prompt.trim()
+                val cacheKey = "${resolved.type.name}|${resolved.primaryModelPath}|${resolved.secondaryModelPath}|${resolved.tertiaryModelPath}|${resolved.tokensPath}|$language|$hotwords"
 
                 if (recognizer == null || cachedKey != cacheKey) {
                     recognizer?.release()
                     recognizer = null
                     cachedKey = null
 
-                    val modelConfig = buildModelConfig(resolved, language)
+                    val modelConfig = buildModelConfig(resolved, language, hotwords)
                     val recConfig = OfflineRecognizerConfig(
                         featConfig = FeatureConfig(
                             sampleRate = PcmAudioRecorder.SAMPLE_RATE,
@@ -63,10 +67,13 @@ object LocalSherpaAsrEngine {
                 val activeRecognizer = recognizer
                     ?: return@withContext Result.failure(IllegalStateException("本地识别器初始化失败"))
 
-                val floatSamples = WavEncoder.pcm16ToFloatArray(pcm)
+                val rawSamples = WavEncoder.pcm16ToFloatArray(pcm)
+                // 末尾补 160ms 静音缓冲（16kHz -> 2560 samples），避免松手过快吞掉最后一个词尾音
+                val paddedSamples = FloatArray(rawSamples.size + 2560)
+                System.arraycopy(rawSamples, 0, paddedSamples, 0, rawSamples.size)
                 var textResult = ""
                 activeRecognizer.createStream().use { stream ->
-                    stream.acceptWaveform(floatSamples, PcmAudioRecorder.SAMPLE_RATE)
+                    stream.acceptWaveform(paddedSamples, PcmAudioRecorder.SAMPLE_RATE)
                     activeRecognizer.decode(stream)
                     textResult = activeRecognizer.getResult(stream).text
                 }
@@ -86,7 +93,11 @@ object LocalSherpaAsrEngine {
         }
     }
 
-    private fun buildModelConfig(resolved: ResolvedLocalModel, language: String): OfflineModelConfig {
+    private fun buildModelConfig(
+        resolved: ResolvedLocalModel,
+        language: String,
+        hotwords: String
+    ): OfflineModelConfig {
         val threads = Runtime.getRuntime().availableProcessors().coerceIn(2, 4)
         return when (resolved.type) {
             LocalModelType.SENSE_VOICE -> OfflineModelConfig(
@@ -111,6 +122,35 @@ object LocalSherpaAsrEngine {
                 provider = "cpu"
             )
 
+            LocalModelType.FIRE_RED_ASR -> OfflineModelConfig(
+                fireRedAsrCtc = OfflineFireRedAsrCtcModelConfig(
+                    model = resolved.primaryModelPath
+                ),
+                tokens = resolved.tokensPath,
+                numThreads = threads,
+                debug = false,
+                provider = "cpu"
+            )
+
+            LocalModelType.QWEN3_ASR -> OfflineModelConfig(
+                qwen3Asr = OfflineQwen3AsrModelConfig(
+                    convFrontend = resolved.primaryModelPath,
+                    encoder = resolved.secondaryModelPath,
+                    decoder = resolved.tertiaryModelPath,
+                    tokenizer = resolved.tokensPath,
+                    maxTotalLen = 512,
+                    maxNewTokens = 128,
+                    temperature = 0.0f,
+                    topP = 0.8f,
+                    seed = 42,
+                    hotwords = hotwords
+                ),
+                tokens = "",
+                numThreads = threads,
+                debug = false,
+                provider = "cpu"
+            )
+
             LocalModelType.WHISPER -> OfflineModelConfig(
                 whisper = OfflineWhisperModelConfig(
                     encoder = resolved.primaryModelPath,
@@ -127,6 +167,8 @@ object LocalSherpaAsrEngine {
     }
 
     internal fun cleanTranscript(raw: String): String {
-        return raw.replace(senseVoiceTagRegex, "").trim()
+        return raw.replace(senseVoiceTagRegex, "")
+            .replace(multiSpaceRegex, " ")
+            .trim()
     }
 }

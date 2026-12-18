@@ -6,7 +6,7 @@
             <solid android:color="@color/prism_surface_pill" />
             <stroke
                 android:width="1dp"
-                android:color="#2E94A3B8" />
+                android:color="@color/prism_card_stroke" />
             <corners android:radius="999dp" />
         </shape>
     </item>

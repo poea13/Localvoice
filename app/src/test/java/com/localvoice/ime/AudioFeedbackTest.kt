@@ -44,20 +44,20 @@ class AudioFeedbackTest {
     fun generateGeminiChimePcm_hasSmoothEdgesAndValidAmplitude() {
         val pcm = VoiceCuePlayer.generateGeminiChimePcm(
             notes = listOf(
-                VoiceCuePlayer.ChimeNote(0, 344.0, 349.23, 8, 135, 0.44f, 0.55f),
-                VoiceCuePlayer.ChimeNote(36, 518.0, 523.25, 8, 130, 0.48f, 0.70f),
-                VoiceCuePlayer.ChimeNote(72, 652.0, 659.25, 9, 125, 0.50f, 0.85f),
-                VoiceCuePlayer.ChimeNote(102, 868.0, 880.00, 10, 115, 0.46f, 1.00f)
+                VoiceCuePlayer.ChimeNote(0, 220.00, 220.00, 95, 160, 0.78f, 1.0f),
+                VoiceCuePlayer.ChimeNote(10, 293.66, 293.66, 100, 155, 0.62f, 1.0f),
+                VoiceCuePlayer.ChimeNote(25, 329.63, 329.63, 105, 165, 0.85f, 1.0f),
+                VoiceCuePlayer.ChimeNote(45, 364.00, 369.99, 105, 150, 0.42f, 1.0f)
             ),
-            totalDurationMs = 230,
+            totalDurationMs = 340,
             sampleRate = VoiceCuePlayer.CUE_SAMPLE_RATE,
-            gain = 0.78f
+            gain = 0.30f
         )
-        assertTrue("Chime PCM should be > 10000 samples at 48kHz", pcm.size > 10000)
+        assertTrue("Velvet pad PCM should be > 15000 samples at 48kHz", pcm.size > 15000)
         assertTrue("Start edge should fade from ~0", abs(pcm.first().toInt()) < 50)
         assertTrue("End edge should fade to ~0", abs(pcm.last().toInt()) < 50)
         val maxAbs = pcm.maxOf { abs(it.toInt()) }
-        assertTrue("Peak should be rich and within Int16 bounds", maxAbs in 12000..31000)
+        assertTrue("Peak should stay gentle and warm within 3000..14000", maxAbs in 3000..14000)
     }
 
     @Test
@@ -66,9 +66,9 @@ class AudioFeedbackTest {
         val vMid = VoiceCuePlayer.computeCompensatedTrackVolume(11, 15)
         val vLow = VoiceCuePlayer.computeCompensatedTrackVolume(1, 15)
 
-        assertEquals(0.26f, vMax, 0.01f)
-        assertTrue("Mid-high stream volume should attenuate moderately", vMid in 0.30f..0.42f)
+        assertEquals(0.18f, vMax, 0.01f)
+        assertTrue("Mid-high stream volume should attenuate softly", vMid in 0.20f..0.30f)
         assertTrue("Lower stream volume should receive higher compensation", vMid > vMax)
-        assertEquals(1.0f, vLow, 0.001f)
+        assertEquals(0.85f, vLow, 0.001f)
     }
 }

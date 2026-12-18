@@ -1,5 +1,8 @@
 package com.localvoice.ime
 
+import com.localvoice.ime.data.AppConfig
+import com.localvoice.ime.data.AsrProfile
+import com.localvoice.ime.data.AsrProviderType
 import com.localvoice.ime.data.PrivacyMode
 import com.localvoice.ime.security.EndpointScope
 import com.localvoice.ime.security.NetworkPolicyGuard
@@ -65,5 +68,44 @@ class NetworkPolicyGuardTest {
         val sanitized = NetworkPolicyGuard.sanitizeError(rawErr, secret)
         assertFalse(sanitized.contains(secret))
         assertTrue(sanitized.contains("***"))
+    }
+
+    @Test
+    fun withPrivacyMode_strictLocal_autoSelectsLocalSenseVoice() {
+        val cloudProfile = AsrProfile(
+            id = "cloud_gemini",
+            name = "Gemini Cloud",
+            type = AsrProviderType.GEMINI_AUDIO_LLM,
+            baseUrl = "https://generativelanguage.googleapis.com/v1beta",
+            model = "gemini-2.5-flash"
+        )
+        val cloudActive = AppConfig(
+            privacyMode = PrivacyMode.CUSTOM_API,
+            activeAsrProfileId = cloudProfile.id,
+            asrProfiles = AppConfig.defaultAsrProfiles() + cloudProfile
+        )
+
+        val switchedLocal = cloudActive.withPrivacyMode(PrivacyMode.STRICT_LOCAL)
+        assertEquals(PrivacyMode.STRICT_LOCAL, switchedLocal.privacyMode)
+        assertEquals("local_sensevoice", switchedLocal.activeAsrProfileId)
+        assertEquals(AsrProviderType.LOCAL_SHERPA, switchedLocal.activeAsrProfile().type)
+
+        // When local profile was deleted from list, switching to STRICT_LOCAL restores it automatically
+        val noLocalList = AppConfig(
+            privacyMode = PrivacyMode.CUSTOM_API,
+            activeAsrProfileId = cloudProfile.id,
+            asrProfiles = listOf(cloudProfile)
+        ).withPrivacyMode(PrivacyMode.STRICT_LOCAL)
+        assertEquals(AsrProviderType.LOCAL_SHERPA, noLocalList.activeAsrProfile().type)
+
+        // When already using local Paraformer, switching to STRICT_LOCAL keeps Paraformer active
+        val paraformer = AppConfig.defaultParaformerAsrProfile()
+        val paraformerStay = AppConfig(
+            privacyMode = PrivacyMode.CUSTOM_API,
+            activeAsrProfileId = paraformer.id,
+            asrProfiles = AppConfig.defaultAsrProfiles() + paraformer + cloudProfile
+        ).withPrivacyMode(PrivacyMode.STRICT_LOCAL)
+        assertEquals(paraformer.id, paraformerStay.activeAsrProfileId)
+        assertEquals(com.localvoice.ime.data.LocalModelType.PARAFORMER, paraformerStay.activeAsrProfile().useLocalModelType)
     }
 }

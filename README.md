@@ -18,10 +18,14 @@
    - **允许自定义 API / 外部大模型**：放行用户自行配置的外部 HTTPS 接口。
    - 支持在**主界面右上角盾牌**与**输入法键盘左上角**直接点按切换三档隐私模式。
 
-2. **双线免翻墙离线模型管理 + SHA-256 校验**
-   - 内置 `sherpa-onnx` v2.0.4（SenseVoice Small int8，支持中文/英文/粤语/日/韩，自带标点与 ITN）。
+2. **四档端侧离线模型 + 双线下载 + SHA-256 校验**
+   - 内置 `sherpa-onnx` v2.0.4 四款离线引擎：
+     - **SenseVoice Small int8**（226 MB，中/英/粤/日/韩，超低延迟）
+     - **FunASR Paraformer int8**（227 MB，非自回归快速中英混说）
+     - **FireRedASR2-CTC int8**（496 MB，2026 新版中英专精+多方言）
+     - **Qwen3-ASR 0.6B int8**（838 MB，端侧 0.6B LLM 解码器，强语义中英混说）
    - 支持 **魔搭社区（ModelScope）国内直连下载**、**GitHub 官方下载**、系统文件导入（`.tar.bz2` / `.onnx` + `tokens.txt`）与 `adb push`。
-   - 模型权重仅存放于应用私有目录（`filesDir/models/`），官方与魔搭源下载均强制校验 SHA-256，防止文件被中途篡改。
+   - 模型权重按独立目录存放于应用私有存储（`filesDir/models/`），官方与魔搭源下载均强制校验 SHA-256，防止文件被中途篡改。
 
 3. **全链路安全与隐私防护**
    - **硬件级加密存储**：API Key、本机转写历史与剪贴板历史均通过 `AndroidKeyStore`（AES-256-GCM）加密存储；配置界面仅显示密钥末 4 位掩码，主界面启用 `FLAG_SECURE` 防截屏。
@@ -37,7 +41,7 @@
 #### 语音识别引擎
 | 分类 | 引擎 / 平台 | 协议类型 | 默认模型示例 |
 | :--- | :--- | :--- | :--- |
-| **纯本地离线** | 手机端 `sherpa-onnx` SenseVoice | 本地 C++ JNI | `model.int8.onnx`（中/英/粤/日/韩） |
+| **纯本地离线** | 手机端 `sherpa-onnx` 离线引擎 | 本地 C++ JNI | `SenseVoice Small` / `Paraformer` / `FireRedASR2` / `Qwen3-ASR 0.6B` |
 | **国内直连 API** | 阿里通义（DashScope） | OpenAI Audio (`data:audio/wav;base64`) | `qwen3-asr-flash` |
 | **国内直连 API** | 智谱清言（BigModel） | Whisper 兼容 | `glm-asr-2512` |
 | **国内直连 API** | 硅基流动（SiliconFlow） | Whisper 兼容 | `FunAudioLLM/SenseVoiceSmall` / `TeleAI/TeleSpeechASR` |
@@ -96,10 +100,14 @@ cd Localvoice
    - **Custom API / Cloud LLMs**: Permits HTTPS endpoints you configure yourself.
    - Cycle privacy modes directly with one tap from the **top-right shield pill** in the app or the **top-left shield badge** on the keyboard.
 
-2. **Offline SenseVoice Model Management + SHA-256 Verification**
-   - Bundles `sherpa-onnx` v2.0.4 (`SenseVoice Small int8` supporting ZH / EN / Yue / JA / KO with punctuation & ITN).
+2. **Quad On-Device Offline Models + SHA-256 Verification**
+   - Bundles `sherpa-onnx` v2.0.4 with 4 on-device engines (with 160ms trailing silence padding):
+     - **SenseVoice Small int8** (226 MB, ZH/EN/Yue/JA/KO with punctuation & ITN, ultra-fast)
+     - **FunASR Paraformer int8** (227 MB, non-autoregressive ZH-EN)
+     - **FireRedASR2-CTC int8** (496 MB, 2026 bilingual ZH-EN & dialects)
+     - **Qwen3-ASR 0.6B int8** (838 MB, on-device 0.6B LLM decoder for strong mixed-language technical accuracy)
    - Supports dual download mirrors (**ModelScope CN direct** and **GitHub Releases**), Android document picker import (`.tar.bz2` / `.onnx` + `tokens.txt`), and `adb push`.
-   - Model weights reside strictly in app-private storage (`filesDir/models/`), with SHA-256 verification enforced for pinned sources.
+   - Model weights reside strictly in isolated app-private directories (`filesDir/models/`), with SHA-256 verification enforced for pinned sources.
 
 3. **End-to-End Security & Privacy Hardening**
    - **Hardware-Backed Encryption**: API keys, local transcript history, and clipboard history are encrypted via `AndroidKeyStore` (AES-256-GCM). Settings display masked last-4 key hints only, and `MainActivity` enables `FLAG_SECURE`.
@@ -115,7 +123,7 @@ cd Localvoice
 #### Speech Recognition Engines
 | Category | Engine / Provider | Protocol | Example Model |
 | :--- | :--- | :--- | :--- |
-| **On-Device Offline** | `sherpa-onnx` SenseVoice | Local C++ JNI | `model.int8.onnx` (ZH/EN/Yue/JA/KO) |
+| **On-Device Offline** | `sherpa-onnx` On-Device | Local C++ JNI | `SenseVoice` / `Paraformer` / `FireRedASR2` / `Qwen3-ASR 0.6B` |
 | **China Direct API** | Alibaba DashScope | OpenAI Audio (`data:audio/wav;base64`) | `qwen3-asr-flash` |
 | **China Direct API** | Zhipu BigModel | Whisper-compatible | `glm-asr-2512` |
 | **China Direct API** | SiliconFlow | Whisper-compatible | `FunAudioLLM/SenseVoiceSmall` / `TeleAI/TeleSpeechASR` |

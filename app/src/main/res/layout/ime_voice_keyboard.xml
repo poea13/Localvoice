@@ -46,7 +46,7 @@
                     android:layout_height="14dp"
                     android:contentDescription="Privacy"
                     android:src="@drawable/ic_shield_lock"
-                    app:tint="@color/prism_emerald" />
+                    android:tint="@color/prism_emerald" />
 
                 <TextView
                     android:id="@+id/tvPrivacyBadge"
@@ -120,7 +120,7 @@
             android:padding="8dp"
             android:scaleType="centerInside"
             android:src="@drawable/ic_copy"
-            app:tint="@color/prism_text_primary" />
+            android:tint="@color/prism_text_primary" />
 
         <ImageButton
             android:id="@+id/btnOpenSettings"
@@ -132,7 +132,7 @@
             android:padding="8dp"
             android:scaleType="centerInside"
             android:src="@drawable/ic_settings"
-            app:tint="@color/prism_text_primary" />
+            android:tint="@color/prism_text_primary" />
 
         <ImageButton
             android:id="@+id/btnHideIme"
@@ -144,7 +144,7 @@
             android:padding="7dp"
             android:scaleType="centerInside"
             android:src="@drawable/ic_keyboard_hide"
-            app:tint="@color/prism_text_secondary" />
+            android:tint="@color/prism_text_secondary" />
     </LinearLayout>
 
     <!-- 中央双模式舞台：语音输入 vs 剪贴板历史 -->
@@ -184,11 +184,12 @@
                 android:visibility="gone">
 
                 <ImageView
+                    android:id="@+id/ivClipSuggestionIcon"
                     android:layout_width="14dp"
                     android:layout_height="14dp"
                     android:contentDescription="Paste"
                     android:src="@drawable/ic_copy"
-                    app:tint="@color/prism_cyan" />
+                    android:tint="@color/prism_cyan" />
 
                 <TextView
                     android:id="@+id/tvClipSuggestion"
@@ -370,7 +371,7 @@
             android:padding="10dp"
             android:scaleType="centerInside"
             android:src="@drawable/ic_globe"
-            app:tint="@color/prism_text_primary" />
+            android:tint="@color/prism_text_primary" />
 
         <LinearLayout
             android:id="@+id/btnUndoSpeech"
@@ -388,11 +389,12 @@
             android:paddingBottom="8dp">
 
             <ImageView
+                android:id="@+id/ivUndoIcon"
                 android:layout_width="16dp"
                 android:layout_height="16dp"
                 android:contentDescription="Undo"
                 android:src="@drawable/ic_undo"
-                app:tint="@color/prism_text_secondary" />
+                android:tint="@color/prism_text_primary" />
 
             <TextView
                 android:id="@+id/tvImeUndo"
@@ -446,7 +448,7 @@
             android:padding="10dp"
             android:scaleType="centerInside"
             android:src="@drawable/ic_backspace"
-            app:tint="@color/prism_text_primary" />
+            android:tint="@color/prism_text_primary" />
 
         <TextView
             android:id="@+id/btnEnter"

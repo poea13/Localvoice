@@ -84,6 +84,7 @@ class MainActivity : AppCompatActivity() {
     private val recorder = PcmAudioRecorder()
 
     private var activeTab = MainTab.VOICE
+    private var selectedLocalModelTab = LocalModelType.SENSE_VOICE
     private var isTestingVoice = false
     private var suppressUiListeners = false
     private var lastTranscriptOnly = ""
@@ -126,6 +127,10 @@ class MainActivity : AppCompatActivity() {
         configRepo = ConfigRepository(this)
         langPackManager = LanguagePackManager(this)
         val initialConfig = configRepo.loadConfig()
+        val initialAsr = initialConfig.activeAsrProfile()
+        if (initialAsr.type == AsrProviderType.LOCAL_SHERPA) {
+            selectedLocalModelTab = initialAsr.useLocalModelType
+        }
         UiI18n.reload(this, initialConfig.uiLanguage)
         applyNightMode(initialConfig.themeMode)
 
@@ -553,10 +558,11 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun selectPrivacyMode(mode: PrivacyMode) {
-        configRepo.updateConfig { it.copy(privacyMode = mode) }
+        configRepo.updateConfig { it.withPrivacyMode(mode) }
         updatePrivacySegment(mode)
         updateHeaderPrivacyBadge(mode)
         binding.tvPrivacyDesc.text = UiI18n.privacyDesc(mode)
+        renderAsrProfiles()
         updateHeroSummary()
     }
 
@@ -701,18 +707,39 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun setupLocalModelSection() {
+        binding.segLocalSenseVoice.setOnClickListener {
+            selectLocalModelTab(LocalModelType.SENSE_VOICE)
+        }
+        binding.segLocalParaformer.setOnClickListener {
+            selectLocalModelTab(LocalModelType.PARAFORMER)
+        }
+        binding.segLocalFireRed.setOnClickListener {
+            selectLocalModelTab(LocalModelType.FIRE_RED_ASR)
+        }
+        binding.segLocalQwen3.setOnClickListener {
+            selectLocalModelTab(LocalModelType.QWEN3_ASR)
+        }
+
         binding.btnSourceModelScope.setOnClickListener {
-            val url = AppConfig.MODELSCOPE_SENSEVOICE_BASE_URL
+            val url = when (selectedLocalModelTab) {
+                LocalModelType.PARAFORMER -> AppConfig.MODELSCOPE_PARAFORMER_BASE_URL
+                else -> AppConfig.MODELSCOPE_SENSEVOICE_BASE_URL
+            }
             binding.etModelDownloadUrl.setText(url)
-            configRepo.updateConfig { it.copy(senseVoiceDownloadUrl = url) }
+            saveModelDownloadUrl(selectedLocalModelTab, url)
             updateDownloadSourceSegment(url)
             toast(UiI18n.t("source_switched_ms"))
         }
 
         binding.btnSourceGithub.setOnClickListener {
-            val url = AppConfig.DEFAULT_SENSEVOICE_URL
+            val url = when (selectedLocalModelTab) {
+                LocalModelType.PARAFORMER -> AppConfig.DEFAULT_PARAFORMER_URL
+                LocalModelType.FIRE_RED_ASR -> AppConfig.DEFAULT_FIRERED_URL
+                LocalModelType.QWEN3_ASR -> AppConfig.DEFAULT_QWEN3_URL
+                else -> AppConfig.DEFAULT_SENSEVOICE_URL
+            }
             binding.etModelDownloadUrl.setText(url)
-            configRepo.updateConfig { it.copy(senseVoiceDownloadUrl = url) }
+            saveModelDownloadUrl(selectedLocalModelTab, url)
             updateDownloadSourceSegment(url)
             toast(UiI18n.t("source_switched_gh"))
         }
@@ -733,15 +760,16 @@ class MainActivity : AppCompatActivity() {
                 toast(UiI18n.t("model_url_hint"))
                 return@setOnClickListener
             }
+            val targetType = selectedLocalModelTab
             confirmDownloadIfStrictLocal {
-                configRepo.updateConfig { it.copy(senseVoiceDownloadUrl = url) }
+                saveModelDownloadUrl(targetType, url)
                 binding.btnDownloadModel.isEnabled = false
                 binding.btnImportModel.isEnabled = false
                 binding.progressModel.visibility = View.VISIBLE
                 binding.tvModelProgress.visibility = View.VISIBLE
 
                 lifecycleScope.launch {
-                    val result = modelManager.downloadOfficialSenseVoice(url) { pct, msg ->
+                    val result = modelManager.downloadLocalModel(targetType, url) { pct, msg ->
                         binding.progressModel.progress = pct
                         binding.tvModelProgress.text = msg
                     }
@@ -749,6 +777,9 @@ class MainActivity : AppCompatActivity() {
                     binding.btnImportModel.isEnabled = true
                     result.onSuccess { resolved ->
                         LocalSherpaAsrEngine.release()
+                        ensureAndActivateLocalProfile(targetType)
+                        renderAsrProfiles()
+                        updateHeroSummary()
                         val fp = resolved.modelSha256?.take(12).orEmpty()
                         binding.tvModelProgress.text = if (resolved.verifiedHash && fp.isNotEmpty()) {
                             UiI18n.t("model_download_done_verified", fp)
@@ -770,14 +801,31 @@ class MainActivity : AppCompatActivity() {
         }
 
         binding.btnDeleteModel.setOnClickListener {
+            val targetType = selectedLocalModelTab
+            val label = localModelLabel(targetType)
             MaterialAlertDialogBuilder(this, R.style.Theme_LocalVoiceIME_Dialog)
                 .setTitle(UiI18n.t("btn_delete_model"))
-                .setMessage("SenseVoice (model.int8.onnx & tokens.txt)")
+                .setMessage(label)
                 .setNegativeButton(android.R.string.cancel, null)
                 .setPositiveButton(UiI18n.t("btn_delete_model")) { _, _ ->
                     lifecycleScope.launch {
                         LocalSherpaAsrEngine.release()
-                        modelManager.deleteSenseVoiceModels()
+                        modelManager.deleteLocalModel(targetType)
+                        if (targetType != LocalModelType.SENSE_VOICE) {
+                            val removedId = localProfileId(targetType)
+                            configRepo.updateConfig { cfg ->
+                                val filtered = cfg.asrProfiles.filterNot { it.id == removedId }
+                                    .ifEmpty { AppConfig.defaultAsrProfiles() }
+                                val nextActive = if (cfg.activeAsrProfileId == removedId) {
+                                    filtered.first().id
+                                } else {
+                                    cfg.activeAsrProfileId
+                                }
+                                cfg.copy(asrProfiles = filtered, activeAsrProfileId = nextActive)
+                            }
+                            renderAsrProfiles()
+                            updateHeroSummary()
+                        }
                         refreshLocalModelStatus()
                     }
                 }
@@ -785,15 +833,102 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    private fun localModelLabel(type: LocalModelType): String = when (type) {
+        LocalModelType.SENSE_VOICE -> "SenseVoice"
+        LocalModelType.PARAFORMER -> "Paraformer"
+        LocalModelType.FIRE_RED_ASR -> "FireRedASR2"
+        LocalModelType.QWEN3_ASR -> "Qwen3-ASR 0.6B"
+        LocalModelType.WHISPER -> "Whisper"
+    }
+
+    private fun localProfileId(type: LocalModelType): String = when (type) {
+        LocalModelType.SENSE_VOICE -> "local_sensevoice"
+        LocalModelType.PARAFORMER -> "local_paraformer"
+        LocalModelType.FIRE_RED_ASR -> "local_firered"
+        LocalModelType.QWEN3_ASR -> "local_qwen3"
+        LocalModelType.WHISPER -> "local_sensevoice"
+    }
+
+    private fun localModelUrl(cfg: AppConfig, type: LocalModelType): String = when (type) {
+        LocalModelType.SENSE_VOICE -> cfg.senseVoiceDownloadUrl
+        LocalModelType.PARAFORMER -> cfg.paraformerDownloadUrl
+        LocalModelType.FIRE_RED_ASR -> cfg.fireRedDownloadUrl
+        LocalModelType.QWEN3_ASR -> cfg.qwen3DownloadUrl
+        LocalModelType.WHISPER -> cfg.senseVoiceDownloadUrl
+    }
+
+    private fun saveModelDownloadUrl(type: LocalModelType, url: String) {
+        configRepo.updateConfig { cfg ->
+            when (type) {
+                LocalModelType.PARAFORMER -> cfg.copy(paraformerDownloadUrl = url)
+                LocalModelType.FIRE_RED_ASR -> cfg.copy(fireRedDownloadUrl = url)
+                LocalModelType.QWEN3_ASR -> cfg.copy(qwen3DownloadUrl = url)
+                else -> cfg.copy(senseVoiceDownloadUrl = url)
+            }
+        }
+    }
+
+    private fun ensureAndActivateLocalProfile(type: LocalModelType) {
+        configRepo.updateConfig { cfg ->
+            val existing = cfg.asrProfiles.firstOrNull {
+                it.type == AsrProviderType.LOCAL_SHERPA && it.useLocalModelType == type
+            }
+            if (existing != null) {
+                cfg.copy(activeAsrProfileId = existing.id)
+            } else {
+                val newProfile = when (type) {
+                    LocalModelType.PARAFORMER -> AppConfig.defaultParaformerAsrProfile()
+                    LocalModelType.FIRE_RED_ASR -> AppConfig.defaultFireRedAsrProfile()
+                    LocalModelType.QWEN3_ASR -> AppConfig.defaultQwen3AsrProfile()
+                    LocalModelType.SENSE_VOICE, LocalModelType.WHISPER -> AppConfig.defaultAsrProfiles().first()
+                }
+                cfg.copy(
+                    asrProfiles = cfg.asrProfiles + newProfile,
+                    activeAsrProfileId = newProfile.id
+                )
+            }
+        }
+    }
+
+    private fun selectLocalModelTab(type: LocalModelType) {
+        selectedLocalModelTab = type
+        updateLocalModelTabSegment()
+        val cfg = configRepo.loadConfig()
+        val url = localModelUrl(cfg, type)
+        suppressUiListeners = true
+        binding.etModelDownloadUrl.setText(url)
+        suppressUiListeners = false
+        updateDownloadSourceSegment(url)
+        refreshLocalModelStatus()
+
+        if (modelManager.findModel(type) != null) {
+            ensureAndActivateLocalProfile(type)
+            renderAsrProfiles()
+            updateHeroSummary()
+            toast(UiI18n.t("local_switched_model", localModelLabel(type)))
+        }
+    }
+
+    private fun updateLocalModelTabSegment() {
+        styleSegmentItem(binding.segLocalSenseVoice, selectedLocalModelTab == LocalModelType.SENSE_VOICE, R.color.prism_cyan)
+        styleSegmentItem(binding.segLocalParaformer, selectedLocalModelTab == LocalModelType.PARAFORMER, R.color.prism_cyan)
+        styleSegmentItem(binding.segLocalFireRed, selectedLocalModelTab == LocalModelType.FIRE_RED_ASR, R.color.prism_cyan)
+        styleSegmentItem(binding.segLocalQwen3, selectedLocalModelTab == LocalModelType.QWEN3_ASR, R.color.prism_cyan)
+    }
+
     private fun updateDownloadSourceSegment(url: String) {
+        val hasModelScope = selectedLocalModelTab == LocalModelType.SENSE_VOICE ||
+            selectedLocalModelTab == LocalModelType.PARAFORMER
+        binding.btnSourceModelScope.visibility = if (hasModelScope) View.VISIBLE else View.GONE
         val lower = url.trim().lowercase(Locale.US)
-        val isModelScope = lower.contains("modelscope.cn")
-        val isGithub = lower.contains("github.com")
+        val isModelScope = hasModelScope && lower.contains("modelscope.cn")
+        val isGithub = lower.contains("github.com") || !hasModelScope
         styleSegmentItem(binding.btnSourceModelScope, isModelScope, R.color.prism_cyan)
         styleSegmentItem(binding.btnSourceGithub, isGithub && !isModelScope, R.color.prism_cyan)
     }
 
     private fun importSelectedModelFiles(uris: List<Uri>) {
+        val targetType = selectedLocalModelTab
         binding.progressModel.visibility = View.VISIBLE
         binding.progressModel.isIndeterminate = true
         binding.tvModelProgress.visibility = View.VISIBLE
@@ -801,7 +936,7 @@ class MainActivity : AppCompatActivity() {
             val logs = mutableListOf<String>()
             for (uri in uris) {
                 val name = resolveDisplayName(uri)
-                val r = modelManager.importModelFromUri(uri, name) { msg ->
+                val r = modelManager.importModelFromUri(targetType, uri, name) { msg ->
                     binding.tvModelProgress.text = msg
                 }
                 r.onSuccess { logs.add(it) }
@@ -811,6 +946,11 @@ class MainActivity : AppCompatActivity() {
             binding.progressModel.isIndeterminate = false
             binding.progressModel.visibility = View.GONE
             binding.tvModelProgress.text = logs.joinToString("\n")
+            if (modelManager.findModel(targetType) != null) {
+                ensureAndActivateLocalProfile(targetType)
+                renderAsrProfiles()
+                updateHeroSummary()
+            }
             refreshLocalModelStatus()
         }
     }
@@ -1045,7 +1185,7 @@ class MainActivity : AppCompatActivity() {
         val cfg = configRepo.loadConfig()
         suppressUiListeners = true
 
-        binding.etModelDownloadUrl.setText(cfg.senseVoiceDownloadUrl)
+        binding.etModelDownloadUrl.setText(localModelUrl(cfg, selectedLocalModelTab))
         binding.switchLlmEnabled.isChecked = cfg.llmProfile.enabled
         binding.etCustomPrompt.setText(cfg.customPolishPrompt)
         binding.etCustomPrompt.visibility =
@@ -1113,6 +1253,11 @@ class MainActivity : AppCompatActivity() {
         updateHeaderPrivacyBadge(cfg.privacyMode)
         binding.tvPrivacyDesc.text = UiI18n.privacyDesc(cfg.privacyMode)
 
+        binding.segLocalSenseVoice.text = UiI18n.t("local_tab_sensevoice")
+        binding.segLocalParaformer.text = UiI18n.t("local_tab_paraformer")
+        binding.segLocalFireRed.text = UiI18n.t("local_tab_firered")
+        binding.segLocalQwen3.text = UiI18n.t("local_tab_qwen3")
+        updateLocalModelTabSegment()
         binding.btnSourceModelScope.text = UiI18n.t("source_modelscope")
         binding.btnSourceGithub.text = UiI18n.t("source_github")
         updateDownloadSourceSegment(binding.etModelDownloadUrl.text?.toString().orEmpty())
@@ -1182,20 +1327,22 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun refreshLocalModelStatus() {
-        val resolved = modelManager.findModel(LocalModelType.SENSE_VOICE)
+        val targetType = selectedLocalModelTab
+        val label = localModelLabel(targetType)
+        val resolved = modelManager.findModel(targetType)
         if (resolved != null) {
             val mb = String.format(Locale.US, "%.1f", resolved.totalBytes / (1024.0 * 1024.0))
             binding.ivLocalModelIcon.setImageResource(R.drawable.ic_check_circle)
             binding.ivLocalModelIcon.setColorFilter(ContextCompat.getColor(this, R.color.prism_emerald))
             binding.tvLocalModelStatus.text =
-                UiI18n.t("model_ready", mb, resolved.modelDir.absolutePath)
+                UiI18n.t("model_ready_named", label, mb, resolved.modelDir.absolutePath)
             binding.btnDeleteModel.isEnabled = true
             binding.btnDeleteModel.alpha = 1f
         } else {
             binding.ivLocalModelIcon.setImageResource(R.drawable.ic_alert_circle)
             binding.ivLocalModelIcon.setColorFilter(ContextCompat.getColor(this, R.color.prism_amber))
             binding.tvLocalModelStatus.text =
-                UiI18n.t("model_missing", modelManager.senseVoiceDir().absolutePath)
+                UiI18n.t("model_missing_named", label, modelManager.modelDir(targetType).absolutePath)
             binding.btnDeleteModel.isEnabled = false
             binding.btnDeleteModel.alpha = 0.45f
         }

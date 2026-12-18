@@ -28,6 +28,8 @@ enum class AsrProviderType(val displayName: String) {
 enum class LocalModelType(val displayName: String) {
     SENSE_VOICE("SenseVoice (中英粤日韩+标点)"),
     PARAFORMER("Paraformer"),
+    FIRE_RED_ASR("FireRedASR2 中英 (496MB)"),
+    QWEN3_ASR("Qwen3-ASR 0.6B LLM (838MB)"),
     WHISPER("Whisper ONNX")
 }
 
@@ -94,6 +96,9 @@ data class AppConfig(
     val customPolishPrompt: String = PolishMode.CUSTOM.defaultPrompt,
     val saveHistory: Boolean = true,
     val senseVoiceDownloadUrl: String = DEFAULT_SENSEVOICE_URL,
+    val paraformerDownloadUrl: String = MODELSCOPE_PARAFORMER_BASE_URL,
+    val fireRedDownloadUrl: String = DEFAULT_FIRERED_URL,
+    val qwen3DownloadUrl: String = DEFAULT_QWEN3_URL,
     val themeMode: ThemeMode = ThemeMode.DARK,
     val uiLanguage: String = "zh-CN",
     val disableClipboardHistory: Boolean = true,
@@ -106,11 +111,40 @@ data class AppConfig(
             ?: defaultAsrProfiles().first()
     }
 
+    fun withPrivacyMode(mode: PrivacyMode): AppConfig {
+        if (mode != PrivacyMode.STRICT_LOCAL) {
+            return copy(privacyMode = mode)
+        }
+        val currentActive = activeAsrProfile()
+        if (currentActive.type == AsrProviderType.LOCAL_SHERPA) {
+            return copy(privacyMode = mode)
+        }
+        val existingLocal = asrProfiles.firstOrNull { it.type == AsrProviderType.LOCAL_SHERPA }
+        return if (existingLocal != null) {
+            copy(privacyMode = mode, activeAsrProfileId = existingLocal.id)
+        } else {
+            val fallbackLocal = defaultAsrProfiles().first()
+            copy(
+                privacyMode = mode,
+                activeAsrProfileId = fallbackLocal.id,
+                asrProfiles = listOf(fallbackLocal) + asrProfiles
+            )
+        }
+    }
+
     companion object {
         const val DEFAULT_SENSEVOICE_URL =
             "https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-sense-voice-zh-en-ja-ko-yue-int8-2025-09-09.tar.bz2"
         const val MODELSCOPE_SENSEVOICE_BASE_URL =
             "https://modelscope.cn/models/poloniumrock/SenseVoiceSmallOnnx/resolve/master/"
+        const val DEFAULT_PARAFORMER_URL =
+            "https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-paraformer-zh-int8-2025-10-07.tar.bz2"
+        const val MODELSCOPE_PARAFORMER_BASE_URL =
+            "https://modelscope.cn/models/pengzhendong/sherpa-onnx-paraformer-zh/resolve/master/"
+        const val DEFAULT_FIRERED_URL =
+            "https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-fire-red-asr2-ctc-zh_en-int8-2026-02-25.tar.bz2"
+        const val DEFAULT_QWEN3_URL =
+            "https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-qwen3-asr-0.6B-int8-2026-03-25.tar.bz2"
 
         fun defaultAsrProfiles(): List<AsrProfile> = listOf(
             AsrProfile(
@@ -120,6 +154,30 @@ data class AppConfig(
                 language = "",
                 useLocalModelType = LocalModelType.SENSE_VOICE
             )
+        )
+
+        fun defaultParaformerAsrProfile(): AsrProfile = AsrProfile(
+            id = "local_paraformer",
+            name = "本地 Paraformer 中英混说",
+            type = AsrProviderType.LOCAL_SHERPA,
+            language = "",
+            useLocalModelType = LocalModelType.PARAFORMER
+        )
+
+        fun defaultFireRedAsrProfile(): AsrProfile = AsrProfile(
+            id = "local_firered",
+            name = "本地 FireRedASR2 中英",
+            type = AsrProviderType.LOCAL_SHERPA,
+            language = "",
+            useLocalModelType = LocalModelType.FIRE_RED_ASR
+        )
+
+        fun defaultQwen3AsrProfile(): AsrProfile = AsrProfile(
+            id = "local_qwen3",
+            name = "本地 Qwen3-ASR 0.6B",
+            type = AsrProviderType.LOCAL_SHERPA,
+            language = "",
+            useLocalModelType = LocalModelType.QWEN3_ASR
         )
 
         fun defaultLlmProfile(): LlmProfile = LlmProfile(

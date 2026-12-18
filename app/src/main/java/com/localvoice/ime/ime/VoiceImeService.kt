@@ -194,10 +194,23 @@ class VoiceImeService : InputMethodService() {
         waveformView?.setLightTheme(!isNight)
         btnVoiceMic?.setLightTheme(!isNight)
 
-        val btnOpenSettings = view.findViewById<View>(R.id.btnOpenSettings)
-        val btnHideIme = view.findViewById<View>(R.id.btnHideIme)
+        val primaryIconColor = ContextCompat.getColor(themedCtx, R.color.prism_text_primary)
+        val secondaryIconColor = ContextCompat.getColor(themedCtx, R.color.prism_text_secondary)
+        val cyanIconColor = ContextCompat.getColor(themedCtx, R.color.prism_cyan)
+        btnToggleClipboard?.setColorFilter(primaryIconColor)
+
+        val btnOpenSettings = view.findViewById<ImageButton>(R.id.btnOpenSettings).apply {
+            setColorFilter(primaryIconColor)
+        }
+        val btnHideIme = view.findViewById<ImageButton>(R.id.btnHideIme).apply {
+            setColorFilter(secondaryIconColor)
+        }
+        view.findViewById<ImageView>(R.id.ivClipSuggestionIcon)?.setColorFilter(cyanIconColor)
         val btnDismissClip = view.findViewById<View>(R.id.btnDismissClipSuggestion)
-        val btnNextIme = view.findViewById<View>(R.id.btnNextIme)
+        val btnNextIme = view.findViewById<ImageButton>(R.id.btnNextIme).apply {
+            setColorFilter(primaryIconColor)
+        }
+        view.findViewById<ImageView>(R.id.ivUndoIcon)?.setColorFilter(primaryIconColor)
         val btnUndoSpeech = view.findViewById<View>(R.id.btnUndoSpeech)
         val btnComma = view.findViewById<View>(R.id.btnComma)
         val btnPeriod = view.findViewById<View>(R.id.btnPeriod)
@@ -252,7 +265,9 @@ class VoiceImeService : InputMethodService() {
             enterView
         ).forEach { MotionFeedback.attachPressScale(it) }
 
-        val btnBackspace = view.findViewById<View>(R.id.btnBackspace)
+        val btnBackspace = view.findViewById<ImageButton>(R.id.btnBackspace).apply {
+            setColorFilter(primaryIconColor)
+        }
         btnBackspace.setOnTouchListener { _, event ->
             when (event.actionMasked) {
                 MotionEvent.ACTION_DOWN -> {
@@ -690,7 +705,7 @@ class VoiceImeService : InputMethodService() {
             PrivacyMode.LAN_ONLY -> PrivacyMode.CUSTOM_API
             PrivacyMode.CUSTOM_API -> PrivacyMode.STRICT_LOCAL
         }
-        configRepo.saveConfig(cfg.copy(privacyMode = next))
+        configRepo.saveConfig(cfg.withPrivacyMode(next))
         btnSwitchPrivacy?.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
         refreshUiState(UiI18n.t("privacy_switched", UiI18n.privacyShort(next)))
     }
