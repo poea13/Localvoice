@@ -621,7 +621,7 @@ class MainActivity : AppCompatActivity() {
                         binding.orbTestVoice.setLabel(UiI18n.t("orb_tap_test"))
                         binding.tvTestResult.text = msg
                     },
-                    skipInitialRecordMs = if (playedCue) 95L else 0L,
+                    skipInitialRecordMs = if (playedCue) 125L else 0L,
                     onSpectrum = { frame ->
                         binding.orbTestVoice.updateSpectrum(frame.low, frame.mid, frame.high, frame.level)
                         binding.heroWaveformView.updateSpectrum(frame.low, frame.mid, frame.high, frame.level)

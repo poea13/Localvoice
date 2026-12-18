@@ -6,6 +6,7 @@ import android.media.AudioFormat
 import android.media.AudioManager
 import android.media.AudioTrack
 import java.util.concurrent.Executors
+import java.util.concurrent.atomic.AtomicLong
 import java.util.concurrent.atomic.AtomicReference
 import kotlin.math.PI
 import kotlin.math.cos
@@ -14,7 +15,8 @@ import kotlin.math.sin
 
 /**
  * 零外部音频资源依赖的轻量提示音合成播放器：
- * 负责开始/停止/取消录音的清脆提示音，遵循系统响铃模式并在后台线程非阻塞播放。
+ * 使用 USAGE_MEDIA (STREAM_MUSIC) + 48kHz MODE_STREAM 播放开始/停止/取消提示音，
+ * 避免部分机型关闭 STREAM_SYSTEM 触摸音时无法发声，仅在系统静音模式或媒体音量为 0 时静默。
  */
 class VoiceCuePlayer(context: Context) {
 
@@ -24,15 +26,16 @@ class VoiceCuePlayer(context: Context) {
         Thread(runnable, "LocalVoiceCuePlayer").apply { isDaemon = true }
     }
     private val activeTrack = AtomicReference<AudioTrack?>(null)
+    private val cueSequence = AtomicLong(0L)
 
     private val startCuePcm by lazy {
         generateDualTonePcm(
             sampleRate = CUE_SAMPLE_RATE,
             freq1 = 587.33,
-            dur1Ms = 38,
+            dur1Ms = 50,
             freq2 = 880.0,
-            dur2Ms = 42,
-            gain = 0.26f
+            dur2Ms = 55,
+            gain = 0.72f
         )
     }
 
@@ -40,10 +43,10 @@ class VoiceCuePlayer(context: Context) {
         generateDualTonePcm(
             sampleRate = CUE_SAMPLE_RATE,
             freq1 = 783.99,
-            dur1Ms = 38,
+            dur1Ms = 48,
             freq2 = 523.25,
-            dur2Ms = 44,
-            gain = 0.24f
+            dur2Ms = 55,
+            gain = 0.66f
         )
     }
 
@@ -51,10 +54,10 @@ class VoiceCuePlayer(context: Context) {
         generateDualTonePcm(
             sampleRate = CUE_SAMPLE_RATE,
             freq1 = 392.0,
-            dur1Ms = 36,
+            dur1Ms = 45,
             freq2 = 261.63,
-            dur2Ms = 44,
-            gain = 0.22f
+            dur2Ms = 55,
+            gain = 0.58f
         )
     }
 
@@ -66,25 +69,38 @@ class VoiceCuePlayer(context: Context) {
 
     private fun playCue(enabled: Boolean, pcm: ShortArray): Boolean {
         if (!enabled) return false
-        val mode = audioManager?.ringerMode ?: AudioManager.RINGER_MODE_NORMAL
-        if (mode != AudioManager.RINGER_MODE_NORMAL) return false
+        val am = audioManager
+        if (am != null) {
+            if (am.ringerMode == AudioManager.RINGER_MODE_SILENT) return false
+            if (am.getStreamVolume(AudioManager.STREAM_MUSIC) <= 0) return false
+        }
         if (executor.isShutdown) return false
 
+        val seq = cueSequence.incrementAndGet()
         executor.execute {
-            playPcmSync(pcm)
+            if (cueSequence.get() == seq) {
+                playPcmSync(pcm, seq)
+            }
         }
         return true
     }
 
-    private fun playPcmSync(pcm: ShortArray) {
+    private fun playPcmSync(pcm: ShortArray, seq: Long) {
         if (pcm.isEmpty()) return
         releaseActiveTrack()
-        val byteLen = pcm.size * 2
+
+        val minBuf = AudioTrack.getMinBufferSize(
+            CUE_SAMPLE_RATE,
+            AudioFormat.CHANNEL_OUT_MONO,
+            AudioFormat.ENCODING_PCM_16BIT
+        ).coerceAtLeast(4096)
+        val bufferSize = maxOf(minBuf, 4096)
+
         val track = try {
             AudioTrack.Builder()
                 .setAudioAttributes(
                     AudioAttributes.Builder()
-                        .setUsage(AudioAttributes.USAGE_ASSISTANCE_SONIFICATION)
+                        .setUsage(AudioAttributes.USAGE_MEDIA)
                         .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
                         .build()
                 )
@@ -95,8 +111,8 @@ class VoiceCuePlayer(context: Context) {
                         .setChannelMask(AudioFormat.CHANNEL_OUT_MONO)
                         .build()
                 )
-                .setTransferMode(AudioTrack.MODE_STATIC)
-                .setBufferSizeInBytes(byteLen)
+                .setTransferMode(AudioTrack.MODE_STREAM)
+                .setBufferSizeInBytes(bufferSize)
                 .build()
         } catch (_: Exception) {
             null
@@ -110,12 +126,29 @@ class VoiceCuePlayer(context: Context) {
             return
         }
 
+        activeTrack.set(track)
         try {
-            track.write(pcm, 0, pcm.size)
-            activeTrack.set(track)
             track.play()
+            track.write(pcm, 0, pcm.size)
+            val tail = ShortArray(CUE_SAMPLE_RATE / 20) // 50ms silence tail
+            track.write(tail, 0, tail.size)
+
+            val totalMs = ((pcm.size + tail.size) * 1000L) / CUE_SAMPLE_RATE
+            val deadline = System.currentTimeMillis() + totalMs + 25L
+            while (System.currentTimeMillis() < deadline && cueSequence.get() == seq) {
+                Thread.sleep(15L)
+            }
+        } catch (_: InterruptedException) {
+            Thread.currentThread().interrupt()
         } catch (_: Exception) {
+        } finally {
             activeTrack.compareAndSet(track, null)
+            try {
+                if (track.playState == AudioTrack.PLAYSTATE_PLAYING) {
+                    track.stop()
+                }
+            } catch (_: Exception) {
+            }
             try {
                 track.release()
             } catch (_: Exception) {
@@ -127,6 +160,8 @@ class VoiceCuePlayer(context: Context) {
         val old = activeTrack.getAndSet(null) ?: return
         try {
             if (old.playState == AudioTrack.PLAYSTATE_PLAYING) {
+                old.pause()
+                old.flush()
                 old.stop()
             }
         } catch (_: Exception) {
@@ -138,15 +173,16 @@ class VoiceCuePlayer(context: Context) {
     }
 
     fun release() {
+        cueSequence.incrementAndGet()
         releaseActiveTrack()
         executor.shutdownNow()
     }
 
     companion object {
-        const val CUE_SAMPLE_RATE = 24000
+        const val CUE_SAMPLE_RATE = 48000
 
         /**
-         * 合成双音阶提示音（基频 + 轻柔二次谐波 + Hann 淡入淡出包络，消除启停爆音）。
+         * 合成双音阶提示音（基频 + 轻柔二次/三次谐波 + Hann 淡入淡出包络，消除启停爆音）。
          */
         fun generateDualTonePcm(
             sampleRate: Int,
@@ -157,7 +193,7 @@ class VoiceCuePlayer(context: Context) {
             gain: Float
         ): ShortArray {
             val n1 = ((sampleRate.toLong() * dur1Ms.coerceAtLeast(1)) / 1000L).toInt().coerceAtLeast(1)
-            val gap = ((sampleRate.toLong() * 8L) / 1000L).toInt().coerceAtLeast(1)
+            val gap = ((sampleRate.toLong() * 10L) / 1000L).toInt().coerceAtLeast(1)
             val n2 = ((sampleRate.toLong() * dur2Ms.coerceAtLeast(1)) / 1000L).toInt().coerceAtLeast(1)
             val out = ShortArray(n1 + gap + n2)
 
@@ -179,8 +215,9 @@ class VoiceCuePlayer(context: Context) {
             val fadeSamples = (count / 4).coerceAtLeast(1)
             for (i in 0 until count) {
                 val t = i.toDouble() / sampleRate.toDouble()
-                val rawWave = sin(2.0 * PI * freqHz * t) * 0.85 +
-                    sin(2.0 * PI * freqHz * 2.0 * t) * 0.15
+                val rawWave = sin(2.0 * PI * freqHz * t) * 0.78 +
+                    sin(2.0 * PI * freqHz * 2.0 * t) * 0.16 +
+                    sin(2.0 * PI * freqHz * 3.0 * t) * 0.06
 
                 val env = when {
                     i < fadeSamples -> 0.5 * (1.0 - cos(PI * i / fadeSamples.toDouble()))

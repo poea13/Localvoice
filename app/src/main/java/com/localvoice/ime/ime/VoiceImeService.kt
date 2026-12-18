@@ -590,7 +590,7 @@ class VoiceImeService : InputMethodService() {
                 waveformView?.setRecordingActive(false)
                 refreshUiState(msg)
             },
-            skipInitialRecordMs = if (playedCue) 95L else 0L,
+            skipInitialRecordMs = if (playedCue) 125L else 0L,
             onSpectrum = { frame ->
                 waveformView?.updateSpectrum(frame.low, frame.mid, frame.high, frame.level)
                 btnVoiceMic?.updateSpectrum(frame.low, frame.mid, frame.high, frame.level)

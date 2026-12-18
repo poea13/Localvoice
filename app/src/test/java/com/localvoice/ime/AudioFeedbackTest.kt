@@ -45,15 +45,15 @@ class AudioFeedbackTest {
         val pcm = VoiceCuePlayer.generateDualTonePcm(
             sampleRate = VoiceCuePlayer.CUE_SAMPLE_RATE,
             freq1 = 587.33,
-            dur1Ms = 38,
+            dur1Ms = 50,
             freq2 = 880.0,
-            dur2Ms = 42,
-            gain = 0.26f
+            dur2Ms = 55,
+            gain = 0.72f
         )
-        assertTrue("Cue PCM should be non-empty", pcm.size > 1500)
+        assertTrue("Cue PCM should be non-empty", pcm.size > 4000)
         assertTrue("Start edge should fade from ~0", abs(pcm.first().toInt()) < 50)
         assertTrue("End edge should fade to ~0", abs(pcm.last().toInt()) < 50)
         val maxAbs = pcm.maxOf { abs(it.toInt()) }
-        assertTrue("Peak should be audible and within Int16 bounds", maxAbs in 2000..15000)
+        assertTrue("Peak should be audible and within Int16 bounds", maxAbs in 10000..30000)
     }
 }
