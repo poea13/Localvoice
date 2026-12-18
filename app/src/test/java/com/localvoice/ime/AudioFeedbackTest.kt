@@ -41,20 +41,23 @@ class AudioFeedbackTest {
     }
 
     @Test
-    fun generateDualTonePcm_hasSmoothEdgesAndValidAmplitude() {
-        val pcm = VoiceCuePlayer.generateDualTonePcm(
+    fun generateGeminiChimePcm_hasSmoothEdgesAndValidAmplitude() {
+        val pcm = VoiceCuePlayer.generateGeminiChimePcm(
+            notes = listOf(
+                VoiceCuePlayer.ChimeNote(0, 344.0, 349.23, 8, 135, 0.44f, 0.55f),
+                VoiceCuePlayer.ChimeNote(36, 518.0, 523.25, 8, 130, 0.48f, 0.70f),
+                VoiceCuePlayer.ChimeNote(72, 652.0, 659.25, 9, 125, 0.50f, 0.85f),
+                VoiceCuePlayer.ChimeNote(102, 868.0, 880.00, 10, 115, 0.46f, 1.00f)
+            ),
+            totalDurationMs = 230,
             sampleRate = VoiceCuePlayer.CUE_SAMPLE_RATE,
-            freq1 = 587.33,
-            dur1Ms = 50,
-            freq2 = 880.0,
-            dur2Ms = 55,
-            gain = 0.72f
+            gain = 0.78f
         )
-        assertTrue("Cue PCM should be non-empty", pcm.size > 4000)
+        assertTrue("Chime PCM should be > 10000 samples at 48kHz", pcm.size > 10000)
         assertTrue("Start edge should fade from ~0", abs(pcm.first().toInt()) < 50)
         assertTrue("End edge should fade to ~0", abs(pcm.last().toInt()) < 50)
         val maxAbs = pcm.maxOf { abs(it.toInt()) }
-        assertTrue("Peak should be audible and within Int16 bounds", maxAbs in 10000..30000)
+        assertTrue("Peak should be rich and within Int16 bounds", maxAbs in 12000..31000)
     }
 
     @Test
