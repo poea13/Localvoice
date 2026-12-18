@@ -1,0 +1,48 @@
+<resources>
+    <!-- Pure Frost Light Theme (WCAG AA calibrated) -->
+    <color name="prism_bg">#F5F7FB</color>
+    <color name="prism_bg_elevated">#EBF0F7</color>
+    <color name="prism_card">#FFFFFF</color>
+    <color name="prism_card_alt">#F0F4FA</color>
+    <color name="prism_card_stroke">#DCE3EE</color>
+    <color name="prism_surface_pill">#E8EEF7</color>
+    <color name="prism_surface_key">#FFFFFF</color>
+    <color name="prism_surface_key_pressed">#E2E8F0</color>
+    <color name="prism_segment_track">#E6ECF5</color>
+    <color name="prism_segment_active">#FFFFFF</color>
+    <color name="prism_input_bg">#F2F5FA</color>
+    <color name="prism_nav_bg">#F7FFFFFF</color>
+    <color name="prism_switch_off_track">#CBD5E1</color>
+    <color name="prism_switch_on_track">#16A34A</color>
+
+    <color name="prism_cyan">#0369A1</color>
+    <color name="prism_indigo">#2563EB</color>
+    <color name="prism_magenta">#7C3AED</color>
+    <color name="prism_emerald">#047857</color>
+    <color name="prism_amber">#B45309</color>
+    <color name="prism_coral">#BE123C</color>
+
+    <color name="prism_text_primary">#0F172A</color>
+    <color name="prism_text_secondary">#475569</color>
+    <color name="prism_text_muted">#64748B</color>
+
+    <!-- Semantic aliases -->
+    <color name="brand_primary">@color/prism_indigo</color>
+    <color name="brand_primary_dark">@color/prism_bg</color>
+    <color name="brand_accent">@color/prism_cyan</color>
+    <color name="surface_bg">@color/prism_bg</color>
+    <color name="card_bg">@color/prism_card</color>
+    <color name="text_primary">@color/prism_text_primary</color>
+    <color name="text_secondary">@color/prism_text_secondary</color>
+    <color name="ime_bg">@color/prism_bg</color>
+    <color name="ime_surface">@color/prism_surface_pill</color>
+    <color name="ime_surface_alt">@color/prism_surface_key</color>
+    <color name="ime_text">@color/prism_text_primary</color>
+    <color name="ime_text_muted">@color/prism_text_secondary</color>
+    <color name="ime_mic_idle">@color/prism_indigo</color>
+    <color name="ime_mic_recording">@color/prism_coral</color>
+    <color name="ime_mic_cancel">@color/prism_amber</color>
+    <color name="ime_privacy_local">@color/prism_emerald</color>
+    <color name="ime_privacy_lan">@color/prism_cyan</color>
+    <color name="ime_privacy_api">@color/prism_amber</color>
+</resources>

@@ -1,0 +1,28 @@
+<resources>
+    <!-- Liquid Prism Dark Theme (WCAG AA calibrated) -->
+    <color name="prism_bg">#090C14</color>
+    <color name="prism_bg_elevated">#101624</color>
+    <color name="prism_card">#121826</color>
+    <color name="prism_card_alt">#182135</color>
+    <color name="prism_card_stroke">#22304A</color>
+    <color name="prism_surface_pill">#E6151E30</color>
+    <color name="prism_surface_key">#E6172034</color>
+    <color name="prism_surface_key_pressed">#263350</color>
+    <color name="prism_segment_track">#0D121E</color>
+    <color name="prism_segment_active">#1D2942</color>
+    <color name="prism_input_bg">#0B101C</color>
+    <color name="prism_nav_bg">#F2101625</color>
+    <color name="prism_switch_off_track">#2A3752</color>
+    <color name="prism_switch_on_track">#22C55E</color>
+
+    <color name="prism_cyan">#38BDF8</color>
+    <color name="prism_indigo">#6366F1</color>
+    <color name="prism_magenta">#E879F9</color>
+    <color name="prism_emerald">#34D399</color>
+    <color name="prism_amber">#FBBF24</color>
+    <color name="prism_coral">#FB7185</color>
+
+    <color name="prism_text_primary">#F8FAFC</color>
+    <color name="prism_text_secondary">#A3B1C6</color>
+    <color name="prism_text_muted">#7E8CA4</color>
+</resources>

@@ -1,0 +1,22 @@
+# Gradle & Android build outputs
+.gradle/
+build/
+app/build/
+captures/
+
+# Local environment / IDE / Release secrets
+local.properties
+keystore.properties
+*.jks
+*.keystore
+*.p12
+*.apk
+.idea/
+*.iml
+.DS_Store
+
+# Large binaries & model caches (download via scripts/setup-deps.ps1)
+app/libs/*.aar
+.model_cache/
+*.tar.bz2
+*.onnx

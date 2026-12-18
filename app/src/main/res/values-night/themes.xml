@@ -1,0 +1,19 @@
+<resources>
+    <style name="Theme.LocalVoiceIME" parent="Theme.Material3.DayNight.NoActionBar">
+        <item name="colorPrimary">@color/prism_cyan</item>
+        <item name="colorOnPrimary">@color/prism_bg</item>
+        <item name="colorPrimaryContainer">@color/prism_card_alt</item>
+        <item name="colorOnPrimaryContainer">@color/prism_text_primary</item>
+        <item name="colorSecondary">@color/prism_indigo</item>
+        <item name="colorTertiary">@color/prism_magenta</item>
+        <item name="colorSurface">@color/prism_card</item>
+        <item name="colorOnSurface">@color/prism_text_primary</item>
+        <item name="colorOnSurfaceVariant">@color/prism_text_secondary</item>
+        <item name="colorOutline">@color/prism_card_stroke</item>
+        <item name="android:windowBackground">@color/prism_bg</item>
+        <item name="android:statusBarColor">@color/prism_bg</item>
+        <item name="android:navigationBarColor">@color/prism_bg</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:windowLightNavigationBar">false</item>
+    </style>
+</resources>
