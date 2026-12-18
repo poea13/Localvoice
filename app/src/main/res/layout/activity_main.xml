@@ -1153,7 +1153,7 @@
                             android:layout_width="0dp"
                             android:layout_height="wrap_content"
                             android:layout_weight="1"
-                            android:text="按住/松开语音提示音（静音模式自动关闭）"
+                            android:text="按住/松开语音提示音（独立通道，不受媒体/系统静音影响）"
                             android:textColor="@color/prism_text_primary"
                             android:textSize="14sp" />
 

@@ -56,4 +56,16 @@ class AudioFeedbackTest {
         val maxAbs = pcm.maxOf { abs(it.toInt()) }
         assertTrue("Peak should be audible and within Int16 bounds", maxAbs in 10000..30000)
     }
+
+    @Test
+    fun computeCompensatedTrackVolume_attenuatesLoudAlarmAndBoostsQuietAlarm() {
+        val vMax = VoiceCuePlayer.computeCompensatedTrackVolume(15, 15)
+        val vMid = VoiceCuePlayer.computeCompensatedTrackVolume(11, 15)
+        val vLow = VoiceCuePlayer.computeCompensatedTrackVolume(1, 15)
+
+        assertEquals(0.26f, vMax, 0.01f)
+        assertTrue("Mid-high stream volume should attenuate moderately", vMid in 0.30f..0.42f)
+        assertTrue("Lower stream volume should receive higher compensation", vMid > vMax)
+        assertEquals(1.0f, vLow, 0.001f)
+    }
 }

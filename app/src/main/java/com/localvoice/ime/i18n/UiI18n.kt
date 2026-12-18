@@ -290,7 +290,7 @@ object UiI18n {
         "history_empty" to "暂无本地转写记录，全部仅保存在本机。",
         "history_count_preview" to "共 %d 条记录，展示最近 %d 条",
         "section_clipboard" to "剪贴板快捷记录（仅前台、加密且 1 小时过期）",
-        "section_sound_cues" to "按住/松开语音提示音（静音模式自动关闭）",
+        "section_sound_cues" to "按住/松开语音提示音（独立通道，不受媒体/系统静音影响）",
         "clipboard_enabled_notice" to "已开启剪贴板记录：仅键盘显示时读取，已过滤敏感串，1 小时自动过期",
 
         "ime_clip_paste_prefix" to "粘贴：%s",
@@ -445,7 +445,7 @@ object UiI18n {
         "history_empty" to "No local transcripts yet (stored on device only).",
         "history_count_preview" to "%d entries, showing latest %d",
         "section_clipboard" to "Clipboard History (Foreground, Encrypted, 1h TTL)",
-        "section_sound_cues" to "Hold/Release Sound Cues (Auto-muted on Silent)",
+        "section_sound_cues" to "Hold/Release Sound Cues (Independent channel)",
         "clipboard_enabled_notice" to "Clipboard history enabled: foreground-only, sensitive strings filtered, 1h expiry",
 
         "ime_clip_paste_prefix" to "Paste: %s",

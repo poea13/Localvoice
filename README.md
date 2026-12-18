@@ -29,7 +29,7 @@
    - **网络安全与防注入**：通过 `network_security_config.xml` 仅信任系统根证书并禁用预设公网域名明文 HTTP；所有下载逐跳校验 HTTPS 重定向；大模型润色使用 `<transcript>` 标签隔离防止提示注入；外挂 JSON 语言包禁止覆盖安全提示文案并严格校验格式化占位符。
 
 4. **现代语音交互体验**
-   - 支持**按住说话松手识别（上滑取消）**与**轻点免手按持续录音**双模式，内置 **Gemini Live 风格实时声控流体光球**（低/中/高频 30ms 频谱联动形变与发光音柱）、按住/松开/取消提示音（静音模式自动关闭）与触觉反馈、快速切换引擎与润色风格、撤回上一句、长按连删、回车/发送自适应。
+   - 支持**按住说话松手识别（上滑取消）**与**轻点免手按持续录音**双模式，内置 **Gemini Live 风格实时声控流体光球**（低/中/高频 30ms 频谱联动形变与发光音柱）、独立音频通道的按住/松开/取消提示音（不受媒体/系统静音影响，可在设置页关闭）与触觉反馈、快速切换引擎与润色风格、撤回上一句、长按连删、回车/发送自适应。
    - 主程序内置深空黑 / 凝霜白 / 跟随系统三档主题、中英切换与可导可下载的多语种 JSON 语言包（见 [`lang-packs/`](lang-packs/)），以及 LLM 连通性与延迟基准测试。
 
 ### 支持的模型与 API 矩阵
@@ -107,7 +107,7 @@ cd Localvoice
    - **Network & Parser Hardening**: Uses `network_security_config.xml` (system CA trust anchors, cleartext disabled on preset public hosts), validates every download redirect hop over HTTPS, isolates LLM transcripts inside `<transcript>` tags against prompt injection, locks security UI strings against custom language pack overrides, and rejects unsafe `String.format` specifiers in language packs.
 
 4. **Refined Voice Input Experience**
-   - Hybrid **Hold-to-Speak (slide up to cancel)** and **Tap Hands-Free** recording with a **Gemini Live-inspired voice-reactive fluid orb** (30ms low/mid/high spectrum contour & live equalizer bars), distinct hold/release/cancel audio cues (auto-muted on Silent) & haptics, quick engine/polish switcher on the keyboard bar, undo, long-press backspace, and adaptive Enter action.
+   - Hybrid **Hold-to-Speak (slide up to cancel)** and **Tap Hands-Free** recording with a **Gemini Live-inspired voice-reactive fluid orb** (30ms low/mid/high spectrum contour & live equalizer bars), distinct hold/release/cancel audio cues on an independent audio channel (audible even when media/system volumes are muted; toggleable in Settings) & haptics, quick engine/polish switcher on the keyboard bar, undo, long-press backspace, and adaptive Enter action.
    - Dark (*Obsidian*), Light (*Frost*), and System themes, dynamic JSON UI language packs (`lang-packs/`), and built-in LLM connectivity + latency benchmark diagnostics.
 
 ### Supported ASR & LLM Matrix

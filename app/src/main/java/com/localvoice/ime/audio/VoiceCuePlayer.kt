@@ -15,8 +15,8 @@ import kotlin.math.sin
 
 /**
  * 零外部音频资源依赖的轻量提示音合成播放器：
- * 使用 USAGE_MEDIA (STREAM_MUSIC) + 48kHz MODE_STREAM 播放开始/停止/取消提示音，
- * 避免部分机型关闭 STREAM_SYSTEM 触摸音时无法发声，仅在系统静音模式或媒体音量为 0 时静默。
+ * 优先使用独立于媒体/系统/铃声/静音的 USAGE_ALARM 通道（不可归零，若异常 <= 0 则回落 USAGE_ASSISTANCE_ACCESSIBILITY），
+ * 并结合自适应音量补偿与 48kHz MODE_STREAM 播放，确保关闭媒体和系统声音时依然柔和清晰可闻。
  */
 class VoiceCuePlayer(context: Context) {
 
@@ -68,13 +68,7 @@ class VoiceCuePlayer(context: Context) {
     fun playCancel(enabled: Boolean): Boolean = playCue(enabled, cancelCuePcm)
 
     private fun playCue(enabled: Boolean, pcm: ShortArray): Boolean {
-        if (!enabled) return false
-        val am = audioManager
-        if (am != null) {
-            if (am.ringerMode == AudioManager.RINGER_MODE_SILENT) return false
-            if (am.getStreamVolume(AudioManager.STREAM_MUSIC) <= 0) return false
-        }
-        if (executor.isShutdown) return false
+        if (!enabled || executor.isShutdown) return false
 
         val seq = cueSequence.incrementAndGet()
         executor.execute {
@@ -85,10 +79,40 @@ class VoiceCuePlayer(context: Context) {
         return true
     }
 
+    private fun resolveChannelAndVolume(): Pair<Int, Float> {
+        val am = audioManager ?: return AudioAttributes.USAGE_ALARM to 0.35f
+        val alarmVol = try {
+            am.getStreamVolume(AudioManager.STREAM_ALARM)
+        } catch (_: Exception) {
+            1
+        }
+        val alarmMax = try {
+            am.getStreamMaxVolume(AudioManager.STREAM_ALARM)
+        } catch (_: Exception) {
+            15
+        }
+        if (alarmVol > 0) {
+            return AudioAttributes.USAGE_ALARM to computeCompensatedTrackVolume(alarmVol, alarmMax)
+        }
+
+        val accVol = try {
+            am.getStreamVolume(AudioManager.STREAM_ACCESSIBILITY)
+        } catch (_: Exception) {
+            1
+        }
+        val accMax = try {
+            am.getStreamMaxVolume(AudioManager.STREAM_ACCESSIBILITY)
+        } catch (_: Exception) {
+            15
+        }
+        return AudioAttributes.USAGE_ASSISTANCE_ACCESSIBILITY to computeCompensatedTrackVolume(accVol, accMax)
+    }
+
     private fun playPcmSync(pcm: ShortArray, seq: Long) {
         if (pcm.isEmpty()) return
         releaseActiveTrack()
 
+        val (usage, trackVolume) = resolveChannelAndVolume()
         val minBuf = AudioTrack.getMinBufferSize(
             CUE_SAMPLE_RATE,
             AudioFormat.CHANNEL_OUT_MONO,
@@ -100,7 +124,7 @@ class VoiceCuePlayer(context: Context) {
             AudioTrack.Builder()
                 .setAudioAttributes(
                     AudioAttributes.Builder()
-                        .setUsage(AudioAttributes.USAGE_MEDIA)
+                        .setUsage(usage)
                         .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
                         .build()
                 )
@@ -128,6 +152,7 @@ class VoiceCuePlayer(context: Context) {
 
         activeTrack.set(track)
         try {
+            track.setVolume(trackVolume)
             track.play()
             track.write(pcm, 0, pcm.size)
             val tail = ShortArray(CUE_SAMPLE_RATE / 20) // 50ms silence tail
@@ -180,6 +205,15 @@ class VoiceCuePlayer(context: Context) {
 
     companion object {
         const val CUE_SAMPLE_RATE = 48000
+
+        /**
+         * 根据当前通道音量计算反向补偿音轨增益：高音量时衰减保持柔和克制，低音量时适当抬升确保听清。
+         */
+        fun computeCompensatedTrackVolume(streamVol: Int, maxVol: Int): Float {
+            val safeMax = maxVol.coerceAtLeast(1).toFloat()
+            val ratio = (streamVol.coerceAtLeast(1) / safeMax).coerceIn(0.08f, 1f)
+            return (0.26f / ratio).coerceIn(0.20f, 1.0f)
+        }
 
         /**
          * 合成双音阶提示音（基频 + 轻柔二次/三次谐波 + Hann 淡入淡出包络，消除启停爆音）。
