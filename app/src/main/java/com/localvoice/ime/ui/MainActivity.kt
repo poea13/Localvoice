@@ -723,6 +723,8 @@ class MainActivity : AppCompatActivity() {
         binding.btnSourceModelScope.setOnClickListener {
             val url = when (selectedLocalModelTab) {
                 LocalModelType.PARAFORMER -> AppConfig.MODELSCOPE_PARAFORMER_BASE_URL
+                LocalModelType.FIRE_RED_ASR -> AppConfig.MODELSCOPE_FIRERED_URL
+                LocalModelType.QWEN3_ASR -> AppConfig.MODELSCOPE_QWEN3_URL
                 else -> AppConfig.MODELSCOPE_SENSEVOICE_BASE_URL
             }
             binding.etModelDownloadUrl.setText(url)
@@ -917,12 +919,10 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun updateDownloadSourceSegment(url: String) {
-        val hasModelScope = selectedLocalModelTab == LocalModelType.SENSE_VOICE ||
-            selectedLocalModelTab == LocalModelType.PARAFORMER
-        binding.btnSourceModelScope.visibility = if (hasModelScope) View.VISIBLE else View.GONE
+        binding.btnSourceModelScope.visibility = View.VISIBLE
         val lower = url.trim().lowercase(Locale.US)
-        val isModelScope = hasModelScope && lower.contains("modelscope.cn")
-        val isGithub = lower.contains("github.com") || !hasModelScope
+        val isModelScope = lower.contains("modelscope.cn")
+        val isGithub = lower.contains("github.com")
         styleSegmentItem(binding.btnSourceModelScope, isModelScope, R.color.prism_cyan)
         styleSegmentItem(binding.btnSourceGithub, isGithub && !isModelScope, R.color.prism_cyan)
     }

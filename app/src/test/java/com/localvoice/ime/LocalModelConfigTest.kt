@@ -31,11 +31,15 @@ class LocalModelConfigTest {
         assertEquals("local_firered", fireRed.id)
         assertEquals(LocalModelType.FIRE_RED_ASR, fireRed.useLocalModelType)
         assertTrue(AppConfig.DEFAULT_FIRERED_URL.startsWith("https://"))
+        assertTrue(AppConfig.MODELSCOPE_FIRERED_URL.startsWith("https://modelscope.cn/"))
+        assertTrue(AppConfig.MODELSCOPE_FIRERED_URL.endsWith(".tar.bz2"))
 
         val qwen3 = AppConfig.defaultQwen3AsrProfile()
         assertEquals("local_qwen3", qwen3.id)
         assertEquals(LocalModelType.QWEN3_ASR, qwen3.useLocalModelType)
         assertTrue(AppConfig.DEFAULT_QWEN3_URL.startsWith("https://"))
+        assertTrue(AppConfig.MODELSCOPE_QWEN3_URL.startsWith("https://modelscope.cn/"))
+        assertTrue(AppConfig.MODELSCOPE_QWEN3_URL.endsWith(".tar.bz2"))
     }
 
     @Test

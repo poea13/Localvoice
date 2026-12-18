@@ -97,8 +97,8 @@ data class AppConfig(
     val saveHistory: Boolean = true,
     val senseVoiceDownloadUrl: String = DEFAULT_SENSEVOICE_URL,
     val paraformerDownloadUrl: String = MODELSCOPE_PARAFORMER_BASE_URL,
-    val fireRedDownloadUrl: String = DEFAULT_FIRERED_URL,
-    val qwen3DownloadUrl: String = DEFAULT_QWEN3_URL,
+    val fireRedDownloadUrl: String = MODELSCOPE_FIRERED_URL,
+    val qwen3DownloadUrl: String = MODELSCOPE_QWEN3_URL,
     val themeMode: ThemeMode = ThemeMode.DARK,
     val uiLanguage: String = "zh-CN",
     val disableClipboardHistory: Boolean = true,
@@ -143,8 +143,12 @@ data class AppConfig(
             "https://modelscope.cn/models/pengzhendong/sherpa-onnx-paraformer-zh/resolve/master/"
         const val DEFAULT_FIRERED_URL =
             "https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-fire-red-asr2-ctc-zh_en-int8-2026-02-25.tar.bz2"
+        const val MODELSCOPE_FIRERED_URL =
+            "https://modelscope.cn/models/zyaztec/sherpa-onnx-fire-red-asr2-ctc-zh-en-int8-2026-02-25/resolve/master/sherpa-onnx-fire-red-asr2-ctc-zh_en-int8-2026-02-25.tar.bz2"
         const val DEFAULT_QWEN3_URL =
             "https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-qwen3-asr-0.6B-int8-2026-03-25.tar.bz2"
+        const val MODELSCOPE_QWEN3_URL =
+            "https://modelscope.cn/models/adaada88/sherpa-onnx-qwen3-asr-0.6b-int8/resolve/master/sherpa-onnx-qwen3-asr-0.6B-int8-2026-03-25.tar.bz2"
 
         fun defaultAsrProfiles(): List<AsrProfile> = listOf(
             AsrProfile(

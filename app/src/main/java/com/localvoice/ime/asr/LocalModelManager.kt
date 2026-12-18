@@ -219,8 +219,10 @@ class LocalModelManager(private val context: Context) {
         return when (type) {
             LocalModelType.SENSE_VOICE -> if (cleaned == AppConfig.DEFAULT_SENSEVOICE_URL) GITHUB_ARCHIVE_SHA256 else null
             LocalModelType.PARAFORMER -> if (cleaned == AppConfig.DEFAULT_PARAFORMER_URL) PARAFORMER_GITHUB_ARCHIVE_SHA256 else null
-            LocalModelType.FIRE_RED_ASR -> if (cleaned == AppConfig.DEFAULT_FIRERED_URL) FIRERED_GITHUB_ARCHIVE_SHA256 else null
-            LocalModelType.QWEN3_ASR -> if (cleaned == AppConfig.DEFAULT_QWEN3_URL) QWEN3_GITHUB_ARCHIVE_SHA256 else null
+            LocalModelType.FIRE_RED_ASR ->
+                if (cleaned == AppConfig.DEFAULT_FIRERED_URL || cleaned == AppConfig.MODELSCOPE_FIRERED_URL) FIRERED_GITHUB_ARCHIVE_SHA256 else null
+            LocalModelType.QWEN3_ASR ->
+                if (cleaned == AppConfig.DEFAULT_QWEN3_URL || cleaned == AppConfig.MODELSCOPE_QWEN3_URL) QWEN3_GITHUB_ARCHIVE_SHA256 else null
             LocalModelType.WHISPER -> null
         }
     }

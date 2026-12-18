@@ -40,11 +40,11 @@ class ConfigRepository(context: Context) {
                 ?.ifBlank { AppConfig.MODELSCOPE_PARAFORMER_BASE_URL }
                 ?: AppConfig.MODELSCOPE_PARAFORMER_BASE_URL
             val safeFireRedUrl: String = (parsed.fireRedDownloadUrl as String?)
-                ?.ifBlank { AppConfig.DEFAULT_FIRERED_URL }
-                ?: AppConfig.DEFAULT_FIRERED_URL
+                ?.ifBlank { AppConfig.MODELSCOPE_FIRERED_URL }
+                ?: AppConfig.MODELSCOPE_FIRERED_URL
             val safeQwen3Url: String = (parsed.qwen3DownloadUrl as String?)
-                ?.ifBlank { AppConfig.DEFAULT_QWEN3_URL }
-                ?: AppConfig.DEFAULT_QWEN3_URL
+                ?.ifBlank { AppConfig.MODELSCOPE_QWEN3_URL }
+                ?: AppConfig.MODELSCOPE_QWEN3_URL
             parsed.copy(
                 asrProfiles = profiles,
                 activeAsrProfileId = activeId,

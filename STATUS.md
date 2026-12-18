@@ -15,4 +15,5 @@
 - [x] 切「纯本地」自动切回本地引擎（`AppConfig.withPrivacyMode`），主界面/设置页/键盘前端三端同步
 - [x] 集成 FunASR `Paraformer`、`FireRedASR2-CTC`（496 MB）与端侧 `Qwen3-ASR 0.6B int8`（838 MB，22 种中文方言 + 强语义中英混说）四档离线模型矩阵，官方 GitHub / 魔搭 SHA-256 校验 + 独立私有目录 + `largeHeap` + 160ms 尾音静音缓冲
 - [x] 最终验证通过：26/26 单元测试全绿；R8 正式签名 `LocalVoice-v0.1.0-arm64.apk`（28.06 MB，V2 签名 `Verifies`，SHA-256 `B5CFCB9B1C3FFCD0BAC673E6F79B954AEB2AAEEE91BAA23E5BFCF67437BA83DA`），真机 `SM_G9900` 实测验收通过
+- [x] 修复 `FireRedASR2-CTC` 与 `Qwen3-ASR 0.6B` 切换后「国内魔搭源」按钮消失的 Bug：补全全 4 款离线模型的 ModelScope `.tar.bz2` 国内直连镜像与官方同源 SHA-256 强制校验，保持「国内魔搭源 / 海外 GitHub」双线始终可见
 - [ ] 可选后续：本地纠错语料采集（`16kHz WAV + JSONL`）+ Colab Pro LoRA 微调导出 `v0.2.0`
