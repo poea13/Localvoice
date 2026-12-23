@@ -4,6 +4,9 @@
 
 隐私优先的 Android 语音输入法（离线 SenseVoice + 自定义大模型 / API） | Privacy-first Android voice keyboard with on-device SenseVoice ASR & custom LLM APIs.
 
+> 🖥️ **Windows 桌面版**已拆为独立仓库：[poea13/LocalVoice-PC](https://github.com/poea13/LocalVoice-PC)（源码、测试与打包配置都在那边）。PC 版下载包暂见本仓 [pc-v0.1.0 Release](https://github.com/poea13/Localvoice/releases/tag/pc-v0.1.0)。
+> Looking for the Windows desktop version? See [poea13/LocalVoice-PC](https://github.com/poea13/LocalVoice-PC).
+
 ---
 
 ## 简体中文
